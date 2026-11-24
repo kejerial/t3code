@@ -35,6 +35,7 @@ import {
   InfoIcon,
   LightbulbIcon,
   MailIcon,
+  MessageCircleQuestionIcon,
   MessageSquareIcon,
   MessageSquareWarningIcon,
   OctagonAlertIcon,
@@ -365,42 +366,49 @@ function orderedListGutterStyle(
 
 const GITHUB_ALERT_PRESENTATIONS: Record<
   string,
-  { label: string; Icon: typeof InfoIcon; borderClassName: string; titleClassName: string }
+  { label: string; Icon: typeof InfoIcon; boxClassName: string; titleClassName: string }
 > = {
   insight: {
     label: msg("Insight"),
     Icon: StarIcon,
-    borderClassName: "border-info",
+    boxClassName: "border-s-2 ps-3 border-info",
     titleClassName: "text-info",
   },
   note: {
     label: msg("Note"),
     Icon: InfoIcon,
-    borderClassName: "border-blue-500/70",
+    boxClassName: "border-s-2 ps-3 border-blue-500/70",
     titleClassName: "text-blue-600 dark:text-blue-400",
   },
   tip: {
     label: msg("Tip"),
     Icon: LightbulbIcon,
-    borderClassName: "border-emerald-500/70",
+    boxClassName: "border-s-2 ps-3 border-emerald-500/70",
     titleClassName: "text-emerald-600 dark:text-emerald-400",
   },
   important: {
     label: msg("Important"),
     Icon: MessageSquareWarningIcon,
-    borderClassName: "border-purple-500/70",
+    boxClassName: "border-s-2 ps-3 border-purple-500/70",
     titleClassName: "text-purple-600 dark:text-purple-400",
   },
   warning: {
     label: msg("Warning"),
     Icon: TriangleAlertIcon,
-    borderClassName: "border-amber-500/70",
+    boxClassName: "border-s-2 ps-3 border-amber-500/70",
     titleClassName: "text-amber-600 dark:text-amber-500",
   },
   caution: {
     label: msg("Caution"),
     Icon: OctagonAlertIcon,
-    borderClassName: "border-red-500/70",
+    boxClassName: "border-s-2 ps-3 border-red-500/70",
+    titleClassName: "text-red-600 dark:text-red-400",
+  },
+  // A full outline, not a side stripe, so a question stands out from the rest of a long reply.
+  question: {
+    label: msg("Question"),
+    Icon: MessageCircleQuestionIcon,
+    boxClassName: "my-2 rounded-lg border-2 border-red-500/70 bg-red-500/5 px-3 py-2",
     titleClassName: "text-red-600 dark:text-red-400",
   },
 };
@@ -1198,7 +1206,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
         role="note"
         data-markdown-alert={alertKind}
         dir={props.dir}
-        className={cn("my-1 border-s-2 ps-3", alert.borderClassName)}
+        className={cn("my-1", alert.boxClassName)}
       >
         <p
           data-thread-find-ignore="true"

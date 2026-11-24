@@ -825,6 +825,16 @@ describe("ChatMarkdown inline code selection", () => {
   });
 });
 
+describe("ChatMarkdown question callout", () => {
+  it("outlines a QUESTION block as a labeled Question note", async () => {
+    setup();
+    await using screen = await renderText("Status first.\n\n> [!QUESTION]\n> Ship it?");
+    const note = screen.getByRole("note");
+    await expect.element(note).toHaveTextContent("Question Ship it?");
+    expect(note.element().className).toContain("border-2");
+  });
+});
+
 describe("ChatMarkdown copy", () => {
   it("copies a fully selected callout as alert Markdown and a partial one as text", async () => {
     setup();

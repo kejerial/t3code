@@ -7,7 +7,9 @@ interface MarkdownAstNode {
   children?: MarkdownAstNode[];
 }
 
-export const GITHUB_ALERT_MARKER = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:\r?\n|$)/i;
+// QUESTION is ours, not GitHub's: agents use it to mark what they need the user to answer.
+export const GITHUB_ALERT_MARKER =
+  /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|QUESTION)\](?:\r?\n|$)/i;
 
 function readGithubAlert(node: MarkdownAstNode): void {
   if (node.type !== "blockquote") return;

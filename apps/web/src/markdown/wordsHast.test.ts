@@ -60,6 +60,10 @@ const CASES: ReadonlyArray<readonly [markdown: string, html: string]> = [
     '<blockquote data-alert="note" dir="ltr">\n<p>An alert</p>\n</blockquote>\n<blockquote dir="ltr">\n<p>[!warning] lower\ncase</p>\n</blockquote>',
   ],
   [
+    "> [!QUESTION]\n> Ship it?",
+    '<blockquote data-alert="question" dir="ltr">\n<p>Ship it?</p>\n</blockquote>',
+  ],
+  [
     "-      wide\n-      [x](./x.ts) items\n\ntext\n\n-      loose\n\n-      items",
     '<ul dir="ltr">\n<li>wide</li>\n<li><a href="./x.ts">x</a> items</li>\n</ul>\n<p dir="ltr">text</p>\n<ul dir="ltr">\n<li>\n<p>loose</p>\n</li>\n<li>\n<p>items</p>\n</li>\n</ul>',
   ],
