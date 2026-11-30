@@ -840,6 +840,8 @@ export interface ThreadStatusPill {
   label:
     | "Working"
     | "Connecting"
+    | "Reconnecting"
+    | "Offline"
     | "Completed"
     | "Failed"
     | "Pending Approval"
@@ -1573,7 +1575,6 @@ export function resolveThreadStatusPill(input: {
             ? msg("Reconnecting")
             : msg("Offline"),
       colorClass: "text-sidebar-muted-foreground",
-      dotClass: "bg-sidebar-muted-foreground",
       pulse: false,
     };
   }

@@ -32,6 +32,7 @@ import {
   PlugIcon,
   ShieldAlertIcon,
   TerminalIcon,
+  UnplugIcon,
   UserRoundIcon,
 } from "lucide-react";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -913,6 +914,8 @@ const THREAD_STATUS_ICONS: Record<ThreadStatusPill["label"], LucideIcon> = {
   "Guest Request": UserRoundIcon,
   Working: LoaderCircleIcon,
   Connecting: PlugIcon,
+  Reconnecting: PlugIcon,
+  Offline: UnplugIcon,
   Waiting: HourglassIcon,
   Failed: CircleXIcon,
   "Plan Ready": ListChecksIcon,
