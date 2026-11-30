@@ -804,20 +804,30 @@ describe("sidebar thread card layout", () => {
   const RUNNING_TERMINALS = ["term-1"];
   // Heights per thread state, in the order above, including the li's py-0.5.
   it.each([
-    { name: "default", layout: {}, heights: [82, 82, 82, 82, 82] },
+    // Kode's default card has no meta line under the title.
+    { name: "default", layout: {}, heights: [64, 64, 64, 64, 64] },
     // Heights are measured back at the 16px default, so the card must scale with its contents.
     {
       name: "default, 20px interface font",
       layout: {},
       fontSize: 20,
-      heights: [82, 82, 82, 82, 82],
+      heights: [64, 64, 64, 64, 64],
     },
     {
       name: "title beside the project icon",
       layout: {
         top: ["projectIcon", "title", "spacer", "time"],
         middle: ["projectName"],
-        bottom: ["branch", "spacer", "terminals", "pullRequest", "issues", "agents"],
+        bottom: [
+          "branch",
+          "spacer",
+          "terminals",
+          "pullRequest",
+          "issues",
+          "agents",
+          "environment:wide",
+          "subagents",
+        ],
       },
       heights: [82, 82, 82, 82, 82],
     },
@@ -859,7 +869,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "title", "time"],
         middle: [],
-        bottom: ["branch", "spacer", "pullRequest", "agents"],
+        bottom: ["branch", "spacer", "pullRequest", "agents", "environment:wide", "subagents"],
         hidden: ["projectName", "terminals", "issues"],
         keep: ["middle", "bottom"],
       },
@@ -910,14 +920,21 @@ describe("sidebar thread card layout", () => {
     {
       // Under Fit, only the long title takes a second line; the hint stays at one line.
       name: "title wrapping onto two lines",
-      layout: { middle: ["title:wrap"] },
+      layout: {
+        middle: ["title:wrap"],
+        bottom: ["environment:wide", "terminals", "subagents", "pullRequest", "issues", "agents"],
+      },
       heights: [82, 102, 82, 82, 82],
       reserved: [82, 82, 82, 82, 82],
     },
     {
       // Same height reserves the second line on every card.
       name: "title wrapping, same height",
-      layout: { middle: ["title:wrap"], keep: ["middle", "bottom"] },
+      layout: {
+        middle: ["title:wrap"],
+        bottom: ["environment:wide", "terminals", "subagents", "pullRequest", "issues", "agents"],
+        keep: ["middle", "bottom"],
+      },
       heights: [102, 102, 102, 102, 102],
     },
     {
@@ -926,7 +943,15 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "title:wrap", "time"],
         middle: [],
-        bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
+        bottom: [
+          "environment:wide",
+          "spacer",
+          "pullRequest",
+          "agents",
+          "terminals",
+          "subagents",
+          "issues",
+        ],
         hidden: ["projectName"],
       },
       heights: [78, 78, 78, 78, 78],
@@ -937,7 +962,16 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "projectName", "spacer"],
         middle: ["title"],
-        bottom: ["branch", "spacer", "terminals", "pullRequest", "issues", "agents"],
+        bottom: [
+          "branch",
+          "spacer",
+          "terminals",
+          "pullRequest",
+          "issues",
+          "agents",
+          "environment:wide",
+          "subagents",
+        ],
         hidden: ["time"],
       },
       heights: [82, 82, 82, 82, 82],
@@ -976,7 +1010,16 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "projectName", "spacer", "time"],
         middle: [],
-        bottom: ["title", "branch", "pullRequest", "issues", "agents"],
+        bottom: [
+          "title",
+          "branch",
+          "pullRequest",
+          "issues",
+          "agents",
+          "environment:wide",
+          "terminals",
+          "subagents",
+        ],
       },
       heights: [62, 62, 62, 62, 62],
     },
@@ -984,7 +1027,7 @@ describe("sidebar thread card layout", () => {
     {
       name: "two environments, default layout",
       layout: {},
-      heights: [82, 82, 82, 82, 82],
+      heights: [64, 64, 64, 64, 64],
       environments: 2,
     },
     {
@@ -1002,7 +1045,7 @@ describe("sidebar thread card layout", () => {
       layout: {
         top: ["projectIcon", "title", "environment:wide", "spacer", "time"],
         middle: [],
-        bottom: ["branch", "spacer", "pullRequest", "agents"],
+        bottom: ["branch", "spacer", "pullRequest", "agents", "terminals", "subagents", "issues"],
       },
       heights: [40, 58, 58, 58, 58],
       environments: 2,
