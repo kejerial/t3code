@@ -17,6 +17,7 @@ import {
   RunId,
   ThreadId,
 } from "@t3tools/contracts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Deferred from "effect/Deferred";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -1027,7 +1028,10 @@ it.effect(
       Layer.provideMerge(
         Layer.mergeAll(
           layerDatabase,
-          ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+          ProjectionStore.layer.pipe(
+            Layer.provide(NodeCrypto.layerDigest),
+            Layer.provide(layerDatabase),
+          ),
           EventStore.layer.pipe(Layer.provide(layerDatabase)),
           EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
           ProviderReplayHarness.layerWithRegistry(
