@@ -10,6 +10,7 @@ import {
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
+import { resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
 import { remainingPercent, type ResetCreditChoice } from "@t3tools/shared/usageLimits";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { Fragment, useState } from "react";
@@ -30,10 +31,10 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageLimitsPooled } from "./UsageLimitsPooled";
 import { formatResetsIn, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export function barColor(driver: ServerProvider["driver"]): string {
   const presentation = Object.values(PROVIDER_PRESENTATION).find(
@@ -65,40 +66,40 @@ function WindowBar({
     : gt("{label}: {remaining}% left", { label, remaining });
 
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
+    <SharedTooltipTrigger
+      render={
+        <div
+          role="img"
+          aria-label={summary}
+          tabIndex={0}
+          className="relative h-6 cursor-default rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        />
+      }
+      label={
+        <>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-foreground">{gt("{remaining}% left", { remaining })}</span>
+            {resetsAt ? (
+              <span className="text-muted-foreground">
+                {resetsIn
+                  ? gt("Resets {resetsAt} · {resetsIn}", { resetsAt, resetsIn })
+                  : gt("Resets {resetsAt}", { resetsAt })}
+              </span>
+            ) : null}
+          </div>
+        </>
+      }
+    >
+      <div className="absolute inset-0">
+        <div className="absolute inset-x-0 inset-y-1.5 rounded-full bg-muted" />
+        {remaining > 0 ? (
           <div
-            role="img"
-            aria-label={summary}
-            tabIndex={0}
-            className="relative h-6 cursor-default rounded-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="absolute inset-y-1.5 left-0 rounded-full"
+            style={{ width: `${remaining}%`, backgroundColor: color }}
           />
-        }
-      >
-        <div className="absolute inset-0">
-          <div className="absolute inset-x-0 inset-y-1.5 rounded-full bg-muted" />
-          {remaining > 0 ? (
-            <div
-              className="absolute inset-y-1.5 left-0 rounded-full"
-              style={{ width: `${remaining}%`, backgroundColor: color }}
-            />
-          ) : null}
-        </div>
-      </TooltipTrigger>
-      <TooltipPopup side="top">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-foreground">{gt("{remaining}% left", { remaining })}</span>
-          {resetsAt ? (
-            <span className="text-muted-foreground">
-              {resetsIn
-                ? gt("Resets {resetsAt} · {resetsIn}", { resetsAt, resetsIn })
-                : gt("Resets {resetsAt}", { resetsAt })}
-            </span>
-          ) : null}
-        </div>
-      </TooltipPopup>
-    </Tooltip>
+        ) : null}
+      </div>
+    </SharedTooltipTrigger>
   );
 }
 
@@ -175,11 +176,7 @@ export function useResetCredit(environmentId: EnvironmentId) {
       setStatus(result.value.warning ?? m(OUTCOME_TEXT[result.value.outcome]));
       return;
     }
-    setStatus(
-      "error" in result.cause && result.cause.error instanceof Error
-        ? result.cause.error.message
-        : m(msg("Could not use the reset credit.")),
-    );
+    setStatus(resetCreditFailureText(result, m));
   };
 
   const confirm = (next: ResetCreditChoice) => {
