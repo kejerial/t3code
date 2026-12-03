@@ -976,7 +976,7 @@ export default function DiffPanel({
     const resource = workspaceAssetResource({
       kind: "workspace-file",
       threadRef: panelThreadRef,
-      draft: routeThreadRef === null,
+      draft: !serverThread,
       workspaceRoot: activeCwd,
       absolutePath,
     });
