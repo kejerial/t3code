@@ -701,8 +701,9 @@ describe("sidebar settle and advance", () => {
     });
     const row = (ref: ScopedThreadRef) =>
       screen.container.querySelector(`[data-sidebar-row="${scopedThreadKey(ref)}"]`);
-    expect(row(parentRef)).toHaveAttribute("aria-current", "page");
-    expect(row(childRef)).toBeNull();
+    // Kode nests a delegated task as its own row under the parent, so that row is the open one.
+    expect(row(childRef)).toHaveAttribute("aria-current", "page");
+    expect(row(parentRef)).not.toHaveAttribute("aria-current");
 
     await act(() => expect(settleAndAdvance(childRef)).toBe(true));
 
