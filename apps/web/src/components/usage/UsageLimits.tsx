@@ -62,8 +62,8 @@ function WindowBar({
     : null;
   const label = window.label;
   const summary = resetsIn
-    ? gt("{label}: {remaining}% left, {resetsIn}", { label, remaining, resetsIn })
-    : gt("{label}: {remaining}% left", { label, remaining });
+    ? gt`${{ label }}: ${{ remaining }}% left, ${{ resetsIn }}`
+    : gt`${{ label }}: ${{ remaining }}% left`;
 
   return (
     <SharedTooltipTrigger
@@ -78,12 +78,12 @@ function WindowBar({
       label={
         <>
           <div className="flex flex-col gap-0.5">
-            <span className="text-foreground">{gt("{remaining}% left", { remaining })}</span>
+            <span className="text-foreground">{gt`${{ remaining }}% left`}</span>
             {resetsAt ? (
               <span className="text-muted-foreground">
                 {resetsIn
-                  ? gt("Resets {resetsAt} · {resetsIn}", { resetsAt, resetsIn })
-                  : gt("Resets {resetsAt}", { resetsAt })}
+                  ? gt`Resets ${{ resetsAt }} · ${{ resetsIn }}`
+                  : gt`Resets ${{ resetsAt }}`}
               </span>
             ) : null}
           </div>
@@ -134,7 +134,7 @@ export function LimitWindows({
             <span className="flex min-w-0 items-center gap-2 text-xs">
               <span className="truncate text-muted-foreground">{window.label}</span>
               <span className="ms-auto shrink-0 font-medium text-foreground tabular-nums">
-                {gt("{remaining}% left", { remaining: remainingPercent(window) })}
+                {gt`${{ remaining: remainingPercent(window) }}% left`}
               </span>
             </span>
             <WindowBar color={color} window={window} now={now} />
@@ -253,7 +253,7 @@ export function ResetCredits({
               disabled={busy || !canManageProviders}
               onClick={() => confirm(choice)}
             >
-              {busy ? gt("Using…") : choice.actionLabel}
+              {busy ? gt`Using…` : choice.actionLabel}
             </Button>
           ) : null}
         </div>

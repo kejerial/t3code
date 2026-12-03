@@ -61,12 +61,8 @@ export function ContextWindowMeter(props: {
               className="group/context-bar flex w-full cursor-default items-center gap-2 rounded-sm text-left text-3xs text-muted-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               aria-label={
                 barFill.limitIsCompact
-                  ? gt("Context {percent}% of compact limit used", {
-                      percent: Math.round(barFill.share * 100),
-                    })
-                  : gt("Context {percent}% of window used", {
-                      percent: Math.round(barFill.share * 100),
-                    })
+                  ? gt`Context ${{ percent: Math.round(barFill.share * 100) }}% of compact limit used`
+                  : gt`Context ${{ percent: Math.round(barFill.share * 100) }}% of window used`
               }
             >
               <span className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-muted/60">
@@ -95,10 +91,8 @@ export function ContextWindowMeter(props: {
               className="size-7"
               aria-label={
                 usage.maxTokens !== null && usedPercentage
-                  ? gt("Context window {percent} used", { percent: usedPercentage })
-                  : gt("Context window {tokens} tokens used", {
-                      tokens: formatContextWindowTokens(usage.usedTokens),
-                    })
+                  ? gt`Context window ${{ percent: usedPercentage }} used`
+                  : gt`Context window ${{ tokens: formatContextWindowTokens(usage.usedTokens) }} tokens used`
               }
             >
               <span className="relative flex size-5 items-center justify-center">
@@ -169,7 +163,7 @@ export function ContextWindowMeter(props: {
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(normalizedPercentage)}
-              aria-label={gt("Context window usage")}
+              aria-label={gt`Context window usage`}
             >
               <div
                 className="h-full rounded-full transition-[width,background-color] duration-500 ease-out motion-reduce:transition-none"

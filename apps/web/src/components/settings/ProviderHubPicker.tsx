@@ -53,7 +53,7 @@ export function ProviderHubPicker({
   if (linkedId) {
     return (
       <SettingsRow
-        title={linked ? gt("Routed through {hub}", { hub: hubLabel(linked) }) : gt("Hub removed")}
+        title={linked ? gt`Routed through ${{ hub: hubLabel(linked) }}` : gt`Hub removed`}
         description={
           linked ? (
             <T>
@@ -64,7 +64,7 @@ export function ProviderHubPicker({
               . The hub picks the account; usage shows its pooled quota.
             </T>
           ) : (
-            gt("The hub this instance used was removed. Stop using it, or add the hub again.")
+            gt`The hub this instance used was removed. Stop using it, or add the hub again.`
           )
         }
         control={
@@ -84,10 +84,8 @@ export function ProviderHubPicker({
   if (hubs.length === 0) {
     return (
       <SettingsRow
-        title={gt("Route through a hub")}
-        description={gt(
-          "Add a CLIProxyAPI hub under Usage providers first. This instance can then send its requests through it and show the hub's pooled quota.",
-        )}
+        title={gt`Route through a hub`}
+        description={gt`Add a CLIProxyAPI hub under Usage providers first. This instance can then send its requests through it and show the hub's pooled quota.`}
       />
     );
   }
@@ -95,7 +93,7 @@ export function ProviderHubPicker({
   const canUse = selected !== undefined && (accessKey.trim().length > 0 || keyStored);
   return (
     <SettingsRow
-      title={gt("Route through a hub")}
+      title={gt`Route through a hub`}
       description={
         <T>
           Send requests through a CLIProxyAPI hub, which picks the account. This sets{" "}
@@ -119,8 +117,8 @@ export function ProviderHubPicker({
             if (value !== null) setSelectedId(value as UsageLimitSourceId);
           }}
         >
-          <SelectTrigger aria-label={gt("Hub")} className="min-w-40" size="sm">
-            <SelectValue>{selected ? hubLabel(selected[1]) : gt("Choose a hub")}</SelectValue>
+          <SelectTrigger aria-label={gt`Hub`} className="min-w-40" size="sm">
+            <SelectValue>{selected ? hubLabel(selected[1]) : gt`Choose a hub`}</SelectValue>
           </SelectTrigger>
           <SelectPopup>
             {hubs.map(([id, source]) => (
@@ -133,8 +131,8 @@ export function ProviderHubPicker({
         <SecretInput
           size="sm"
           className="min-w-0 flex-1"
-          aria-label={gt("Hub access key")}
-          placeholder={gt("Hub access key")}
+          aria-label={gt`Hub access key`}
+          placeholder={gt`Hub access key`}
           configured={keyStored}
           disabled={readOnly}
           value={accessKey}

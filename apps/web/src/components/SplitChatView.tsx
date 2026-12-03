@@ -174,7 +174,7 @@ export function SplitChatView({
                 key={`handle:${pane.id}`}
                 role="separator"
                 aria-orientation="vertical"
-                aria-label={gt("Resize panes")}
+                aria-label={gt`Resize panes`}
                 aria-valuenow={Math.round(
                   ((sizes[index - 1] ?? 0) / ((sizes[index - 1] ?? 0) + (sizes[index] ?? 0))) * 100,
                 )}

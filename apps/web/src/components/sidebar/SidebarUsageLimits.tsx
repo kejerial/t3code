@@ -78,14 +78,11 @@ function WindowTooltip({
       <TooltipPopup side="right">
         <div className="flex flex-col gap-0.5">
           <span className="text-foreground">
-            {gt("{label}: {remaining}% left", {
-              label: window.label,
-              remaining: remainingPercent(window),
-            })}
+            {gt`${{ label: window.label }}: ${{ remaining: remainingPercent(window) }}% left`}
           </span>
           {resetsAt ? (
             <span className="text-muted-foreground">
-              {gt("Resets {time}", { time: resetsAt })}
+              {gt`Resets ${{ time: resetsAt }}`}
               {resetsIn ? ` · ${resetsIn}` : ""}
             </span>
           ) : null}
@@ -165,12 +162,9 @@ function CollapsedAccount({
 function poolDescription(pool: SidebarUsagePool) {
   return pool.readableCount > 1
     ? m(
-        msg(
-          "Average of {count} accounts on {source}, weighted equally: the hub reports percent used, not plan size. Resets show the next account to reset.",
-          { count: pool.readableCount, source: pool.sourceLabel },
-        ),
+        msg`Average of ${{ count: pool.readableCount }} accounts on ${{ source: pool.sourceLabel }}, weighted equally: the hub reports percent used, not plan size. Resets show the next account to reset.`,
       )
-    : m(msg("Through {source}.", { source: pool.sourceLabel }));
+    : m(msg`Through ${{ source: pool.sourceLabel }}.`);
 }
 
 function WindowRow({
@@ -251,7 +245,7 @@ function PoolMembers({ pool, now }: { readonly pool: SidebarUsagePool; readonly 
                     <span className="text-muted-foreground">
                       {member.window
                         ? windowSummary(member.window, now)
-                        : gt("The hub could not read this account's usage.")}
+                        : gt`The hub could not read this account's usage.`}
                     </span>
                   </div>
                 </TooltipPopup>
@@ -323,7 +317,7 @@ export const SidebarUsageLimits = memo(function SidebarUsageLimits() {
   const Pool = expanded ? ExpandedPool : CollapsedPool;
 
   return (
-    <section aria-label={gt("Usage limits")} className="mx-0.5 flex flex-col pb-1">
+    <section aria-label={gt`Usage limits`} className="mx-0.5 flex flex-col pb-1">
       <CollapsibleSectionHeader
         expanded={expanded}
         onClick={() => setExpanded((value) => !value)}

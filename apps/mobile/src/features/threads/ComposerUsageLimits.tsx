@@ -25,10 +25,7 @@ function PoolMembers({
     <View className="gap-1 pt-1">
       {readable > 1 ? (
         <Text className="text-xs text-foreground-tertiary">
-          {gt(
-            "Average of {readable} accounts, weighted equally: the hub reports percent used, not plan size.",
-            { readable },
-          )}
+          {gt`Average of ${{ readable }} accounts, weighted equally: the hub reports percent used, not plan size.`}
         </Text>
       ) : null}
       {members.map((member) => {
@@ -41,9 +38,7 @@ function PoolMembers({
               {member.label}
             </Text>
             <Text className="text-xs tabular-nums text-foreground">
-              {readableWeekly
-                ? gt("{remaining}% left", { remaining: remainingPercent(readableWeekly) })
-                : "–"}
+              {readableWeekly ? gt`${{ remaining: remainingPercent(readableWeekly) }}% left` : "–"}
             </Text>
             <Text className="w-24 text-right text-xs tabular-nums text-foreground-tertiary">
               {readableWeekly ? (formatResetsIn(readableWeekly, now, m) ?? "") : ""}
@@ -70,7 +65,7 @@ export function ComposerUsageLimits({
   const now = Date.parse(report.createdAt);
   const close = (
     <Pressable
-      accessibilityLabel={gt("Dismiss usage limits")}
+      accessibilityLabel={gt`Dismiss usage limits`}
       accessibilityRole="button"
       hitSlop={12}
       onPress={onClose}
