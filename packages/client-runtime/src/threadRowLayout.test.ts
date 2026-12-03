@@ -23,6 +23,7 @@ describe("thread row lines", () => {
     top: ["projectIcon", "projectName", "spacer"],
     middle: ["title"],
     bottom: ["branch", "spacer", "agents"],
+    hidden: ["terminals", "subagents", "pullRequest", "issues"],
   });
   const resolve = (hasBranch: boolean, keepLines: ReadonlyArray<"middle" | "bottom"> = []) =>
     resolveSidebarRowLines({
@@ -159,7 +160,8 @@ describe("item forms", () => {
     const layout = resolveSidebarRowLayout({});
     expect(storedSidebarRowLayout(layout)).toEqual({});
     const stored = storedSidebarRowLayout(setSidebarRowTokenForm(layout, "environment", "compact"));
-    expect(stored.bottom?.[0]).toBe("environment:compact");
-    expect(resolveSidebarRowLayout(stored).bottom[0]?.form).toBe("compact");
+    // Kode's default card keeps Environment on the hidden line.
+    expect(stored.hidden?.[0]).toBe("environment:compact");
+    expect(resolveSidebarRowLayout(stored).hidden[0]?.form).toBe("compact");
   });
 });
