@@ -63,7 +63,12 @@ export function usageTone(window: ServerProviderUsageWindow): SidebarUsageTone {
 function sidebarUsageAccounts(accounts: readonly LimitAccount[]): readonly SidebarUsageAccount[] {
   return accounts
     .flatMap((account): SidebarUsageAccount[] => {
-      const windows = sortWindows(mainUsageWindows(account.limits.windows));
+      // Antigravity's Claude/GPT ("3p-") quota still gates sends; the sidebar shows only Gemini.
+      const shown =
+        account.driver === "antigravity"
+          ? account.limits.windows.filter((window) => !window.id.startsWith("3p-"))
+          : account.limits.windows;
+      const windows = sortWindows(mainUsageWindows(shown));
       const primary = primaryWindow(windows);
       if (!primary) return [];
       const email = account.email?.trim();
