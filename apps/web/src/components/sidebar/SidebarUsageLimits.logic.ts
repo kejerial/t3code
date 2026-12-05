@@ -4,8 +4,8 @@ import {
   type LimitPresentations,
   collectLimitAccounts,
   hubAccountLabel,
-  isMainUsageWindow,
   limitsNotice,
+  mainUsageWindows,
   poolHubAccounts,
   pooledInstanceName,
   remainingPercent,
@@ -63,8 +63,7 @@ export function usageTone(window: ServerProviderUsageWindow): SidebarUsageTone {
 function sidebarUsageAccounts(accounts: readonly LimitAccount[]): readonly SidebarUsageAccount[] {
   return accounts
     .flatMap((account): SidebarUsageAccount[] => {
-      // Model-scoped limits ("Weekly · Fable") repeat the account's weekly bar; keep the main ones.
-      const windows = sortWindows(account.limits.windows.filter(isMainUsageWindow));
+      const windows = sortWindows(mainUsageWindows(account.limits.windows));
       const primary = primaryWindow(windows);
       if (!primary) return [];
       const email = account.email?.trim();
@@ -164,9 +163,8 @@ export function sidebarUsage(
               identity,
               label: identity.split("@")[0] || identity,
               window: readable
-                ? (primaryWindow(
-                    sortWindows(account.usageLimits.windows.filter(isMainUsageWindow)),
-                  ) ?? null)
+                ? (primaryWindow(sortWindows(mainUsageWindows(account.usageLimits.windows))) ??
+                  null)
                 : null,
             };
           }),

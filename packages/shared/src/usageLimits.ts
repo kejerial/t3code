@@ -780,15 +780,21 @@ export interface HubPool {
   readonly members: readonly UsageLimitSourceAccount[];
 }
 
-/** Model-scoped windows ("Weekly · Fable") repeat an account's main weekly window. */
-export function isMainUsageWindow(window: ServerProviderUsageWindow): boolean {
-  return !window.label.includes(" · ");
+/**
+ * Drops scoped windows ("Weekly · Fable") that repeat an account-wide one. Antigravity meters
+ * only per model group ("Gemini Models · Weekly"), so with no account-wide window all are kept.
+ */
+export function mainUsageWindows(
+  windows: readonly ServerProviderUsageWindow[],
+): readonly ServerProviderUsageWindow[] {
+  const accountWide = windows.filter((window) => !window.label.includes(" · "));
+  return accountWide.length > 0 ? accountWide : windows;
 }
 
 function weeklyResetAt(account: UsageLimitSourceAccount): number {
   if (limitsNotice(account.usageLimits) !== null) return Number.POSITIVE_INFINITY;
-  const weekly = account.usageLimits.windows.find(
-    (window) => window.kind === "weekly" && isMainUsageWindow(window),
+  const weekly = mainUsageWindows(account.usageLimits.windows).find(
+    (window) => window.kind === "weekly",
   );
   return weekly?.resetsAt ? Date.parse(weekly.resetsAt) : Number.POSITIVE_INFINITY;
 }
@@ -817,7 +823,7 @@ export function poolHubAccounts(
             redeem: null,
             limits: {
               ...account.usageLimits,
-              windows: account.usageLimits.windows.filter(isMainUsageWindow),
+              windows: mainUsageWindows(account.usageLimits.windows),
             },
           },
         ]
