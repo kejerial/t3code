@@ -187,7 +187,7 @@ describe("SidebarUsageLimits", () => {
     expect(members()).toEqual([]);
   });
 
-  it("shows an Antigravity account, whose limits are all per model group", async () => {
+  it("shows an Antigravity account's Gemini limits only", async () => {
     localStorage.clear();
     const antigravity = {
       ...directAlpha,
@@ -211,6 +211,12 @@ describe("SidebarUsageLimits", () => {
             usedPercent: 10,
             resetsAt: "2026-10-28T23:00:00.000Z",
           },
+          {
+            id: "3p-5h",
+            kind: "session",
+            label: "Claude and GPT models · 5-hour",
+            usedPercent: 0,
+          },
         ],
       },
     } as unknown as ServerProvider;
@@ -221,6 +227,7 @@ describe("SidebarUsageLimits", () => {
     expect(row).toContain("Antigravitygamma@example.com");
     expect(row).toContain("Gemini Models · 5-hour90%");
     expect(row).toContain("Gemini Models · Weekly70%");
+    expect(row).not.toContain("Claude and GPT");
   });
 
   it("renders nothing when no account reports usage", async () => {
