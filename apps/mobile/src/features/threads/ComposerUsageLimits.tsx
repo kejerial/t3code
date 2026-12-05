@@ -1,6 +1,6 @@
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import type { EnvironmentId, UsageLimitsReport } from "@t3tools/contracts";
-import { isMainUsageWindow, limitsNotice, remainingPercent } from "@t3tools/shared/usageLimits";
+import { limitsNotice, mainUsageWindows, remainingPercent } from "@t3tools/shared/usageLimits";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { T, useGT, useMessages } from "gt-react-native";
 import { Pressable, ScrollView, View } from "react-native";
@@ -29,7 +29,7 @@ function PoolMembers({
         </Text>
       ) : null}
       {members.map((member) => {
-        const windows = member.limits.windows.filter(isMainUsageWindow);
+        const windows = mainUsageWindows(member.limits.windows);
         const weekly = windows.find((window) => window.kind === "weekly") ?? windows[0];
         const readableWeekly = limitsNotice(member.limits) === null ? weekly : undefined;
         return (

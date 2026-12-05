@@ -1,6 +1,6 @@
 import type { EnvironmentId, UsageLimitsReport } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
-import { isMainUsageWindow, remainingPercent } from "@t3tools/shared/usageLimits";
+import { mainUsageWindows, remainingPercent } from "@t3tools/shared/usageLimits";
 import { formatResetsIn, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { ChevronRightIcon, GaugeIcon } from "lucide-react";
@@ -116,7 +116,7 @@ function PoolMembers({
       {open ? (
         <ul className="flex flex-col gap-0.5 ps-4 tabular-nums">
           {members.map((member) => {
-            const windows = member.limits.windows.filter(isMainUsageWindow);
+            const windows = mainUsageWindows(member.limits.windows);
             const weekly = windows.find((window) => window.kind === "weekly") ?? windows[0];
             const notice = limitsNotice(member.limits);
             return (

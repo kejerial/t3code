@@ -187,6 +187,42 @@ describe("SidebarUsageLimits", () => {
     expect(members()).toEqual([]);
   });
 
+  it("shows an Antigravity account, whose limits are all per model group", async () => {
+    localStorage.clear();
+    const antigravity = {
+      ...directAlpha,
+      instanceId: ProviderInstanceId.make("antigravity"),
+      driver: ProviderDriverKind.make("antigravity"),
+      auth: { status: "authenticated", email: "gamma@example.com" },
+      usageLimits: {
+        checkedAt,
+        windows: [
+          {
+            id: "gemini-weekly",
+            kind: "weekly",
+            label: "Gemini Models · Weekly",
+            usedPercent: 30,
+            resetsAt: "2026-10-30T20:30:00.000Z",
+          },
+          {
+            id: "gemini-5h",
+            kind: "session",
+            label: "Gemini Models · 5-hour",
+            usedPercent: 10,
+            resetsAt: "2026-10-28T23:00:00.000Z",
+          },
+        ],
+      },
+    } as unknown as ServerProvider;
+    setup({ providers: [antigravity] });
+    await using screen = await render(<SidebarUsageLimits />);
+
+    const [row] = rows(screen.container);
+    expect(row).toContain("Antigravitygamma@example.com");
+    expect(row).toContain("Gemini Models · 5-hour90%");
+    expect(row).toContain("Gemini Models · Weekly70%");
+  });
+
   it("renders nothing when no account reports usage", async () => {
     setup({ sources: [{ ...hub, accounts: [hub.accounts[2]!] }] });
     await using screen = await render(<SidebarUsageLimits />);
