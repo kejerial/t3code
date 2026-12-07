@@ -12,7 +12,8 @@ import * as Schema from "effect/Schema";
 // Older caches hold shells without latestRunAsksUser, and resume never refreshes unchanged rows.
 export const ORCHESTRATION_CACHE_SCHEMA_VERSION = 4 as const;
 // Older caches may contain human turns that bypassed server history budgets.
-export const ORCHESTRATION_THREAD_CACHE_SCHEMA_VERSION = 5 as const;
+// 7 can hold deferred-turn folds, which a client that reads only 5 would open as work-only folds.
+export const ORCHESTRATION_THREAD_CACHE_SCHEMA_VERSION = 7 as const;
 
 /**
  * The server snapshot the cached rows descend from. Written only for rows that have one, so a
@@ -36,7 +37,8 @@ export const StoredOrchestrationShellSnapshot = Schema.Struct({
 });
 
 export const StoredOrchestrationThreadSnapshot = Schema.Struct({
-  schemaVersion: Schema.Literal(ORCHESTRATION_THREAD_CACHE_SCHEMA_VERSION),
+  // 5 predates deferred-turn folds, so it still reads.
+  schemaVersion: Schema.Literals([5, ORCHESTRATION_THREAD_CACHE_SCHEMA_VERSION]),
   environmentId: EnvironmentId,
   threadId: ThreadId,
   snapshot: OrchestrationV2ThreadDetailSnapshot.mapFields((fields) => ({
