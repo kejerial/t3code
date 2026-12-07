@@ -13,7 +13,12 @@ import {
   resolveThreadListStatus,
   shouldRecedeThreadListRow,
 } from "@t3tools/client-runtime/state/thread-status";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import {
+  buildSidebarThreadTree,
+  resolveSidebarRowThreadKey,
+  sidebarChildRows,
+  sidebarRootThreadKey,
   shouldCreateNewThreadInCurrentProject,
   resolveScopedNewThreadProjectRef,
   deleteSelectedThreadEntries,
@@ -182,7 +187,9 @@ describe("buildSidebarThreadTree", () => {
     // Forks are the user's own threads; orphaned and archived-parent children keep
     // top-level rows. Provider-native children get no row at all.
     expect(
-      filterSidebarV2VisibleThreads(threads, null, tree.parentKeyByKey).map((thread) => thread.id),
+      filterVisibleThreadListThreads(threads, { nestedKeys: tree.parentKeyByKey }).map(
+        (thread) => thread.id,
+      ),
     ).toEqual([root.id, fork.id, launchedByMissing.id, orphan.id, childOfArchived.id]);
   });
 
@@ -230,7 +237,7 @@ describe("buildSidebarThreadTree", () => {
     const tree = buildSidebarThreadTree([loopA, loopB]);
 
     expect(
-      filterSidebarV2VisibleThreads([loopA, loopB], null, tree.parentKeyByKey).map(
+      filterVisibleThreadListThreads([loopA, loopB], { nestedKeys: tree.parentKeyByKey }).map(
         (thread) => thread.id,
       ),
     ).toEqual([loopA.id]);
@@ -930,7 +937,7 @@ describe("Working shelf (beta)", () => {
           pinnedKeysById: new Map([["p1", "m"]]),
           activeOrder: ["a1"],
           activeKeysById: new Map([["a1", "f"]]),
-          activeTimeOrdered: true,
+          reorderableKeys: new Set(),
         }),
       ).toEqual({ kind: "none" });
     });

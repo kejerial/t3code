@@ -3950,6 +3950,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 settlementSupported={false}
                                 snoozeSupported={false}
                                 pinningSupported={false}
+                                multiplePullRequestsSupported={serverConfigs.has(
+                                  thread.environmentId,
+                                )}
                                 isPinned={false}
                                 dropVerb={null}
                                 dragOverPinned={false}
