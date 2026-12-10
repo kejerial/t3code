@@ -931,8 +931,10 @@ describe("Working shelf (beta)", () => {
       expect(resolveSidebarDropTarget(withNeedsYou, "a1", "n1")).toBeNull();
       expect(resolveSidebarDropTarget(withNeedsYou, "p1", "a1")).toEqual({
         section: "active",
+        group: null,
         pinnedOrder: [],
         activeOrder: ["a1", "p1"],
+        rows: ["a1", "p1"],
       });
       expect(resolveSidebarDropVerb("active", "needs-you")).toBeNull();
       expect(
