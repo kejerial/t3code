@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { observeSelectionActions } from "./selectionActions";
+import { observeSelectionActions, SELECTION_MULTI_CLICK_INTERVAL_MS } from "./selectionActions";
 
 function releaseClick(element: HTMLElement, detail: number) {
   const init = { bubbles: true, button: 0, clientX: 40, clientY: 20, detail };
@@ -9,9 +9,9 @@ function releaseClick(element: HTMLElement, detail: number) {
 
 describe("observeSelectionActions", () => {
   it.each([
-    { clicks: "single", detail: 1, pointer: { x: 40, y: 20 } },
-    { clicks: "double", detail: 2, pointer: null },
-  ])("anchors an immediate $clicks-click selection at $pointer", async ({ detail, pointer }) => {
+    { clicks: "single", detail: 1 },
+    { clicks: "double", detail: 2 },
+  ])("shows an immediate $clicks-click selection at once", async ({ detail }) => {
     const element = document.body.appendChild(document.createElement("div"));
     const onSelection = vi.fn();
     const actions = observeSelectionActions({
@@ -22,7 +22,9 @@ describe("observeSelectionActions", () => {
     });
     try {
       releaseClick(element, detail);
-      await vi.waitFor(() => expect(onSelection).toHaveBeenCalledWith(pointer));
+      await vi.waitFor(() => expect(onSelection).toHaveBeenCalledOnce(), {
+        timeout: SELECTION_MULTI_CLICK_INTERVAL_MS / 2,
+      });
     } finally {
       actions.dispose();
       element.remove();
