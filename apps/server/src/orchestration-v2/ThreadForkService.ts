@@ -10,6 +10,7 @@ import {
   OrchestrationV2Run,
   OrchestrationV2ThreadKind,
   OrchestrationV2ThreadProjection,
+  ThreadGroup,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
@@ -62,6 +63,8 @@ export interface ThreadForkServiceV2Shape {
     readonly title?: string;
     readonly kind?: OrchestrationV2ThreadKind;
     readonly sideChat?: boolean;
+    /** The group the fork joins: its source's, or one made for both. Not for a side chat. */
+    readonly group?: ThreadGroup;
     readonly createdBy: OrchestrationV2Actor;
     readonly creationSource: OrchestrationV2CreationSource;
     readonly createdAt: DateTime.Utc;
@@ -108,11 +111,14 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         kind: _sourceKind,
         workflowRun: _workflowRun,
         handoff: _handoff,
+        // A side chat or a hidden fork joins no group, and no fork does while Thread groups is off.
+        group: _group,
         ...inherited
       } = input.sourceProjection.thread;
       const targetThread: OrchestrationV2AppThread = {
         ...inherited,
         ...(input.kind === undefined ? {} : { kind: input.kind }),
+        ...(input.group === undefined ? {} : { group: input.group }),
         // PR context follows the conversation; watching remains the source thread's responsibility.
         pullRequests: inherited.pullRequests?.map(({ watch: _watch, ...link }) => link),
         createdBy: input.createdBy,
