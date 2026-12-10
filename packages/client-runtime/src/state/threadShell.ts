@@ -456,6 +456,12 @@ export function createEnvironmentThreadShellAtoms(input: {
 
   // One copy for each thread, so rows keep their identity between snapshots.
   const ungrouped = new WeakMap<OrchestrationV2ThreadShell, OrchestrationV2ThreadShell>();
+  const withoutGroup = (thread: OrchestrationV2ThreadShell) => {
+    if (!thread.group) return thread;
+    let copy = ungrouped.get(thread);
+    if (!copy) ungrouped.set(thread, (copy = { ...thread, group: null }));
+    return copy;
+  };
   // Side chats stay out of every list; only point reads by ref (their own pane) see them.
   const environmentThreadsAtom = Atom.family((environmentId: EnvironmentId) =>
     Atom.make((get): ReadonlyArray<OrchestrationV2ThreadShell> => {
@@ -465,12 +471,7 @@ export function createEnvironmentThreadShellAtoms(input: {
         : snapshotThreads;
       if (get(input.threadGroupsEnabledAtom(environmentId))) return threads;
       if (!threads.some((thread) => thread.group)) return threads;
-      return threads.map((thread) => {
-        if (!thread.group) return thread;
-        let copy = ungrouped.get(thread);
-        if (!copy) ungrouped.set(thread, (copy = { ...thread, group: null }));
-        return copy;
-      });
+      return threads.map(withoutGroup);
     }).pipe(Atom.withLabel(`environment-threads:${environmentId}`)),
   );
 
@@ -508,7 +509,10 @@ export function createEnvironmentThreadShellAtoms(input: {
       if (threads.length === 0) {
         return EMPTY_THREAD_INDEX;
       }
-      return new Map(threads.map((thread) => [thread.id, thread] as const));
+      const grouped = get(input.threadGroupsEnabledAtom(environmentId));
+      return new Map(
+        threads.map((thread) => [thread.id, grouped ? thread : withoutGroup(thread)] as const),
+      );
     }).pipe(Atom.withLabel(`environment-thread-index:${environmentId}`)),
   );
 
