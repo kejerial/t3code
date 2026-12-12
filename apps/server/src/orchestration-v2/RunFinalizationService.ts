@@ -125,6 +125,29 @@ export const layer = Layer.effect(RunFinalizationService, make);
 
 const USAGE_REFRESH_MIN_INTERVAL_MS = 30_000;
 
+/** Each refresh probes the account, so a burst of finishing subagents shares one. */
+export function usageRefreshDue(
+  refreshedAt: ReadonlyMap<ProviderInstanceId, number>,
+  instanceId: ProviderInstanceId,
+  now: number,
+): boolean {
+  const last = refreshedAt.get(instanceId);
+  return last === undefined || now - last >= USAGE_REFRESH_MIN_INTERVAL_MS;
+}
+
+export function shouldRefreshPullRequestStatus(input: {
+  readonly refName: string | null;
+  readonly isDefaultRef: boolean;
+  readonly threadBranch: string | null;
+  readonly activeRunId: RunId | null;
+  readonly completedRunId: RunId;
+}): boolean {
+  if (input.refName === null || input.isDefaultRef) return false;
+  if (input.threadBranch !== input.refName) return false;
+  if (input.activeRunId !== null && input.activeRunId !== input.completedRunId) return false;
+  return true;
+}
+
 export const layerObserver = Layer.effect(
   RunFinalizationObserver,
   Effect.gen(function* () {
@@ -177,13 +200,11 @@ export const layerObserver = Layer.effect(
       }) {
         yield* pullRequests.refreshAfterTurn(projectId);
         const now = yield* Clock.currentTimeMillis;
-        // Each refresh probes the account, so a burst of finishing subagents shares one.
-        const due = yield* Ref.modify(usageRefreshedAt, (refreshedAt) => {
-          const last = refreshedAt.get(providerInstanceId);
-          return last !== undefined && now - last < USAGE_REFRESH_MIN_INTERVAL_MS
-            ? [false, refreshedAt]
-            : [true, new Map(refreshedAt).set(providerInstanceId, now)];
-        });
+        const due = yield* Ref.modify(usageRefreshedAt, (refreshedAt) =>
+          usageRefreshDue(refreshedAt, providerInstanceId, now)
+            ? [true, new Map(refreshedAt).set(providerInstanceId, now)]
+            : [false, refreshedAt],
+        );
         if (!due) return;
         // Forked: the probe must not delay the next queued turn.
         yield* refreshUsage(providerInstanceId).pipe(
@@ -229,9 +250,17 @@ export const layerObserver = Layer.effect(
           yield* refreshMissingRepositoryIdentity(thread.projectId).pipe(
             FiberMap.run(identityRefreshes, thread.projectId),
           );
-          if (local.refName === null || local.isDefaultRef) return;
-          if (thread.branch !== local.refName) return;
-          if (thread.activeRunId !== null && thread.activeRunId !== runId) return;
+          if (
+            !shouldRefreshPullRequestStatus({
+              refName: local.refName,
+              isDefaultRef: local.isDefaultRef,
+              threadBranch: thread.branch,
+              activeRunId: thread.activeRunId,
+              completedRunId: runId,
+            })
+          ) {
+            return;
+          }
           // The forge CLI can take minutes, so the next turn must not wait for it. A newer
           // turn's lookup replaces a running one instead of queueing behind the cwd's lock.
           yield* vcsStatus.refreshPullRequestStatus(cwd).pipe(
