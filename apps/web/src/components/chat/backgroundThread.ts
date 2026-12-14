@@ -3,7 +3,8 @@ import { createContext } from "react";
 /**
  * True for a thread whose global shortcuts, listeners, and focus grabs stand down: one kept
  * mounted under Settings or Usage, shown as a side chat in its parent's panel, or in a split view
- * pane that is not focused.
+ * pane that is not focused. A thread pop-out is in the front of its own window, so it is not one:
+ * its listeners go on that window.
  */
 export const BackgroundThreadContext = createContext(false);
 

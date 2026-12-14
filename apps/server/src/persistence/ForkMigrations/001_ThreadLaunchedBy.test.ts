@@ -4,7 +4,13 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";
 
-import { hasPendingMigrations, migrationManifest, runMigrations } from "../Migrations.ts";
+import { hasPendingForkMigrations } from "../ForkMigrations.ts";
+import {
+  BUILD_MIGRATION_HEAD,
+  checkMigrations,
+  migrationManifest,
+  runMigrations,
+} from "../Migrations.ts";
 
 const insertThread = (id: string, payload: Record<string, unknown>) =>
   Effect.flatMap(
@@ -119,7 +125,11 @@ for (const legacyId of [73, 81]) {
             (yield* launchers).filter((row) => row.launcher !== null),
             [],
           );
-          assert.isFalse(yield* hasPendingMigrations());
+          assert.deepEqual(yield* checkMigrations(), {
+            latest: BUILD_MIGRATION_HEAD,
+            preview: false,
+          });
+          assert.isFalse(yield* hasPendingForkMigrations());
         }),
       );
     },
