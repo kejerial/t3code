@@ -113,7 +113,10 @@ const [group] = buildSidebarProjectSnapshots({
 
 it("shows Boring sidebar device preferences read-only while a project is selected", async () => {
   await ensureClientSettingsHydrated();
-  await persistClientSettingsPatch({ boringSidebarEnabled: true }, async () => {});
+  await persistClientSettingsPatch(
+    { boringSidebarEnabled: true, labsWarningAccepted: true },
+    async () => {},
+  );
   await using screen = await render(
     <SettingsScopeProvider search={{ project: group!.projectKey }} onChange={() => {}}>
       <LabsSettingsPanel />
