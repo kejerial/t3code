@@ -18,6 +18,7 @@ import { resolveHostCliCommand } from "../cli/invocation.ts";
 import * as ServerConfig from "../config.ts";
 import * as ProjectionMaintenance from "../orchestration-v2/ProjectionMaintenance.ts";
 import * as DatabaseMaintenance from "./DatabaseMaintenance.ts";
+import * as HistoryArchive from "./HistoryArchive.ts";
 import { forkParked } from "../serverActivation.ts";
 
 // Bound each reclaim pass to one minute of churn.
@@ -48,6 +49,7 @@ const formatGiB = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GiB`;
 const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
+  const historyArchive = yield* HistoryArchive.HistoryArchive;
   const config = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -171,14 +173,28 @@ const make = Effect.gen(function* () {
       sliceStarted = yield* Clock.monotonicTimeNanos;
     });
     const result = yield* maintenance.pruneEventStore(betweenPages);
+    const archived = yield* historyArchive.distillAndCompact({ betweenPages }).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("History archive distillation failed", { cause }).pipe(
+          Effect.as({
+            distilledThreadCount: 0,
+            compactedThreadCount: 0,
+            compactedItemCount: 0,
+            savedBytes: 0,
+          }),
+        ),
+      ),
+    );
     const completedAt = yield* Clock.currentTimeMillis;
     yield* fs.writeFileString(compactedAtPath, String(completedAt)).pipe(Effect.ignore);
     if (
       result.deletedEventCount > 0 ||
       result.deletedReceiptCount > 0 ||
-      result.purgedRowCount > 0
+      result.purgedRowCount > 0 ||
+      archived.distilledThreadCount > 0 ||
+      archived.compactedItemCount > 0
     ) {
-      yield* Effect.logInfo("Compacted orchestration history", result);
+      yield* Effect.logInfo("Compacted orchestration history", { ...result, ...archived });
     }
   }).pipe(
     Effect.catch((cause) =>

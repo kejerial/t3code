@@ -20,6 +20,7 @@ import type * as Migrator from "effect/sql/Migrator";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import { checkMigrations, checkDatabaseFile, isDatabaseBusy } from "./Migrations.ts";
+import * as HistoryArchive from "./HistoryArchive.ts";
 import * as ProjectionMaintenance from "../orchestration-v2/ProjectionMaintenance.ts";
 import { rebuildMessageSearch } from "../orchestration-v2/messageSearchIndex.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
@@ -157,7 +158,12 @@ export const ReclaimOnExit = Context.Reference<Deferred.Deferred<ReclaimRequest>
   { defaultValue: () => null },
 );
 
-export type DatabaseCompactStep = "prune-events" | "vacuum" | "rebuild-search" | "checkpoint";
+export type DatabaseCompactStep =
+  | "prune-events"
+  | "archive-history"
+  | "vacuum"
+  | "rebuild-search"
+  | "checkpoint";
 
 export class DatabaseMaintenance extends Context.Service<
   DatabaseMaintenance,
@@ -374,6 +380,14 @@ const make = Effect.gen(function* () {
           const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
           yield* onStep("prune-events");
           const summary = yield* maintenance.pruneEventStore();
+          yield* onStep("archive-history");
+          const archivePath = path.join(path.dirname(resolved), "history-archive.sqlite");
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              const historyArchive = yield* HistoryArchive.makeHistoryArchive(archivePath);
+              yield* historyArchive.distillAndCompact();
+            }),
+          );
           yield* onStep("vacuum");
           // VACUUM is required to enable incremental auto_vacuum on existing databases.
           yield* sql`PRAGMA auto_vacuum = INCREMENTAL`;
