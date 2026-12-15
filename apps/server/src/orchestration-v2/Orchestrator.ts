@@ -6643,14 +6643,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
     }
 
-    if (command.type === "thread.archive") {
+    if (command.type === "thread.archive" || command.type === "thread.settle") {
       yield* Ref.update(effects, (existing) => [
         ...existing,
+        ...(command.type === "thread.archive"
+          ? [
+              {
+                id: `effect:${command.commandId}:terminal.cleanup`,
+                commandId: command.commandId,
+                threadId: command.threadId,
+                request: { type: "terminal.cleanup" },
+              } satisfies PendingOrchestrationEffectV2,
+            ]
+          : []),
         {
-          id: `effect:${command.commandId}:terminal.cleanup`,
+          id: `effect:${command.commandId}:preview.cleanup`,
           commandId: command.commandId,
           threadId: command.threadId,
-          request: { type: "terminal.cleanup" },
+          request: { type: "preview.cleanup" },
         } satisfies PendingOrchestrationEffectV2,
       ]);
     }

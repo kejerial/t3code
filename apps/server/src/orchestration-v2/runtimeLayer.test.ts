@@ -525,6 +525,8 @@ const layerScheduledTasksForCleanup = RuntimeLayer.layerScheduledTask.pipe(
   ),
 );
 
+const layerPreviewManagerForCleanup = PreviewManager.layer;
+
 const layerProjectDeletionTest = Layer.mergeAll(
   layerBaseRuntime,
   layerScheduledTasksForCleanup,
@@ -532,10 +534,11 @@ const layerProjectDeletionTest = Layer.mergeAll(
   Layer.provide(
     ResourceCleanupService.layer.pipe(
       Layer.provide(layerScheduledTasksForCleanup),
-      Layer.provide(PreviewManager.layer),
+      Layer.provide(layerPreviewManagerForCleanup),
       Layer.provide(layerTerminalManagerTest),
     ),
   ),
+  Layer.provideMerge(layerPreviewManagerForCleanup),
   Layer.provideMerge(
     Layer.effect(
       DeviceService.DeviceService,
@@ -734,6 +737,67 @@ it.layer(layerProjectDeletionTest)("project deletion during thread commands", (i
         assert.deepEqual(yield* devices.sessionsForThread(threadId), []);
         assert.deepEqual(yield* devices.sessionsForThread(otherThreadId), otherSessions);
         assert.isTrue((yield* devices.state).devices[0]?.booted);
+      }),
+  );
+
+  it.effect.each(["settle", "archive", "thread delete", "project delete"] as const)(
+    "%s closes the thread's preview tabs without affecting other threads",
+    (lifecycle) =>
+      Effect.gen(function* () {
+        const projects = yield* ProjectService.ProjectService;
+        const orchestrator = yield* Orchestrator.OrchestratorV2;
+        const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        const previews = yield* PreviewManager.PreviewManager;
+        const projectId = ProjectId.make(`preview-cleanup-project:${lifecycle}`);
+        const threadId = ThreadId.make(`preview-cleanup-thread:${lifecycle}`);
+        const otherThreadId = ThreadId.make(`preview-surviving-thread:${lifecycle}`);
+        yield* projects.create({
+          commandId: CommandId.make(`preview-cleanup-create-project:${lifecycle}`),
+          projectId,
+          title: "Preview cleanup",
+          workspaceRoot: `/work/preview-cleanup/${lifecycle}`,
+        });
+        for (const id of [threadId, otherThreadId]) {
+          yield* orchestrator.dispatch({
+            type: "thread.create",
+            commandId: CommandId.make(`preview-cleanup-create:${id}`),
+            createdBy: "user",
+            creationSource: "web",
+            threadId: id,
+            projectId:
+              id === threadId ? projectId : ProjectId.make("preview-cleanup-other-project"),
+            title: "Preview user",
+            modelSelection,
+            runtimeMode: "full-access",
+            interactionMode: "default",
+            branch: null,
+            worktreePath: null,
+          });
+          yield* previews.open({ threadId: id, url: "http://localhost:3000" });
+        }
+        const otherBefore = (yield* previews.list({ threadId: otherThreadId })).sessions;
+        assert.lengthOf((yield* previews.list({ threadId })).sessions, 1);
+        assert.lengthOf(otherBefore, 1);
+
+        const commandId = CommandId.make(`preview-cleanup:${lifecycle}`);
+        if (lifecycle === "project delete") {
+          yield* projects.delete({ commandId, projectId, force: true });
+        } else {
+          yield* orchestrator.dispatch({
+            type:
+              lifecycle === "settle"
+                ? "thread.settle"
+                : lifecycle === "archive"
+                  ? "thread.archive"
+                  : "thread.delete",
+            commandId,
+            threadId,
+          });
+        }
+        yield* worker.drain();
+
+        assert.deepEqual((yield* previews.list({ threadId })).sessions, []);
+        assert.deepEqual((yield* previews.list({ threadId: otherThreadId })).sessions, otherBefore);
       }),
   );
 
