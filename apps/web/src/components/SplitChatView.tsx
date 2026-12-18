@@ -12,6 +12,7 @@ import {
   closeSplitViewPane,
   isAsidePane,
   openSplitViewPane,
+  reconcileDraftSplitViewLayout,
   reconcileSplitViewLayout,
   resizeSplitViewPanes,
   useSplitViewStore,
@@ -35,6 +36,7 @@ interface ShownPane {
   readonly id: string;
   readonly target: ThreadRouteTarget;
   readonly aside: boolean;
+  readonly asideOf?: ScopedThreadRef;
 }
 
 function focusedPaneId(layout: SplitViewLayout): string {
@@ -63,7 +65,9 @@ export function SplitChatView({
   const stored = useSplitViewStore((state) => state.layout);
   const setLayout = useSplitViewStore((state) => state.setLayout);
   const layout =
-    target.kind === "server" ? reconcileSplitViewLayout(stored, target.threadRef) : stored;
+    target.kind === "server"
+      ? reconcileSplitViewLayout(stored, target.threadRef)
+      : reconcileDraftSplitViewLayout(stored);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persists the layout after a navigation from outside the split (sidebar, palette, links) moved the routed thread
   useEffect(() => {
     if (layout === stored) return;
@@ -85,11 +89,19 @@ export function SplitChatView({
           id: pane.id,
           target: pane.id === focusedId ? target : { kind: "server", threadRef: pane.thread },
           aside: isAsidePane(pane),
+          ...(pane.asideOf ? { asideOf: pane.asideOf } : {}),
         }));
   const panes = splitEnabled ? allPanes : allPanes.filter((pane) => pane.id === focusedId);
   const sizes = splitEnabled && layout.panes.length > 0 ? layout.sizes : panes.map(() => 1);
   // Under Settings or Usage the sheet would cover the page, so the side chat waits there.
-  const sheetAside = splitEnabled || background ? undefined : allPanes.find((pane) => pane.aside);
+  const sheetAside =
+    splitEnabled || background || target.kind !== "server"
+      ? undefined
+      : allPanes.find(
+          (pane) =>
+            pane.asideOf !== undefined &&
+            scopedThreadKey(pane.asideOf) === scopedThreadKey(target.threadRef),
+        );
   const regularCount = allPanes.filter((pane) => !pane.aside).length;
 
   const openThread = (thread: ScopedThreadRef) =>
@@ -189,6 +201,7 @@ export function SplitChatView({
               pane={pane}
               size={sizes[index] ?? 1}
               count={panes.length}
+              regularCount={regularCount}
               index={index}
               focused={focused}
               takeFocus={pane.aside || (focused && userFocus?.paneId !== pane.id)}
@@ -223,6 +236,7 @@ export function SplitChatView({
               pane={sheetAside}
               size={1}
               count={1}
+              regularCount={1}
               index={0}
               focused={false}
               takeFocus
@@ -246,6 +260,7 @@ function SplitPane({
   pane,
   size,
   count,
+  regularCount,
   index,
   focused,
   takeFocus,
@@ -261,6 +276,7 @@ function SplitPane({
   pane: ShownPane;
   size: number;
   count: number;
+  regularCount: number;
   index: number;
   focused: boolean;
   takeFocus: boolean;
@@ -288,7 +304,7 @@ function SplitPane({
         dropRef.current = element;
         register(element);
       }}
-      data-split-pane-focused={count > 1 && focused ? "true" : undefined}
+      data-split-pane-focused={regularCount > 1 && focused ? "true" : undefined}
       className="group/split-pane relative flex min-h-0 min-w-0 basis-0 flex-col"
       style={{ flexGrow: size }}
       // Only the user's own input moves focus here; a stray programmatic focus must not reroute.
@@ -336,7 +352,7 @@ function SplitPane({
           </HiddenThreadContext>
         </SplitPaneContext>
       </BackgroundThreadContext>
-      {count > 1 ? (
+      {regularCount > 1 ? (
         <span
           aria-hidden
           className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-primary/70 opacity-0 group-data-[split-pane-focused]/split-pane:opacity-100"

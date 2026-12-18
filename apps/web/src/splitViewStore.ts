@@ -49,9 +49,11 @@ const withThread = (layout: SplitViewLayout, index: number, thread: ScopedThread
   layout.panes.map((pane, at) => (at === index ? { id: pane.id, thread } : pane));
 
 /** Drops side chats whose thread left the split, with their widths going to the pane before. */
-function withoutOrphanAsides(layout: SplitViewLayout): SplitViewLayout {
+function withoutOrphanAsides(layout: SplitViewLayout, replacedPaneId?: string): SplitViewLayout {
   const shown = new Set(
-    layout.panes.filter((pane) => !isAsidePane(pane)).map((pane) => scopedThreadKey(pane.thread)),
+    layout.panes
+      .filter((pane) => !isAsidePane(pane) && pane.id !== replacedPaneId)
+      .map((pane) => scopedThreadKey(pane.thread)),
   );
   const orphan = (pane: SplitViewPane) =>
     pane.asideOf !== undefined && !shown.has(scopedThreadKey(pane.asideOf));
@@ -64,8 +66,13 @@ function withoutOrphanAsides(layout: SplitViewLayout): SplitViewLayout {
       return;
     }
     const neighbour = index > 0 ? index - 1 : index + 1;
-    sizes[neighbour] = (sizes[neighbour] ?? 0) + (sizes[index] ?? 0);
+    if (neighbour < layout.panes.length) {
+      sizes[neighbour] = (sizes[neighbour] ?? 0) + (sizes[index] ?? 0);
+    }
   });
+  if (panes.length === 0) {
+    return { ...EMPTY_SPLIT_VIEW_LAYOUT, asides: layout.asides };
+  }
   return {
     ...layout,
     panes,
@@ -78,7 +85,8 @@ function withRestoredAside(layout: SplitViewLayout, route: ScopedThreadRef): Spl
   const aside = layout.asides[scopedThreadKey(route)];
   return aside === undefined ||
     layout.panes.length >= SPLIT_VIEW_MAX_PANES ||
-    layout.panes.some(isAsidePane)
+    layout.panes.some(isAsidePane) ||
+    threadIndex(layout, aside) !== -1
     ? layout
     : openAsideSplitViewPane(layout, aside, route);
 }
@@ -98,7 +106,8 @@ export function reconcileSplitViewLayout(
   const shown = threadIndex(layout, route);
   if (shown !== -1 && !isAsidePane(layout.panes[shown]!)) {
     const id = layout.panes[shown]!.id;
-    return layout.focusedId === id ? layout : { ...layout, focusedId: id };
+    const focused = layout.focusedId === id ? layout : { ...layout, focusedId: id };
+    return withRestoredAside(focused, route);
   }
   const regular = layout.panes.filter((pane) => !isAsidePane(pane));
   if (regular.length === 0) {
@@ -125,6 +134,18 @@ export function reconcileSplitViewLayout(
 }
 
 /**
+ * The layout while the focused pane shows a draft instead of its stored thread. Any side chat
+ * attached only to that replaced thread leaves the split until that thread is routed again.
+ */
+export function reconcileDraftSplitViewLayout(layout: SplitViewLayout): SplitViewLayout {
+  if (!layout.panes.some(isAsidePane)) return layout;
+  const regular = layout.panes.filter((pane) => !isAsidePane(pane));
+  if (regular.length === 0) return { ...EMPTY_SPLIT_VIEW_LAYOUT, asides: layout.asides };
+  const focusedPane = regular.find((pane) => pane.id === layout.focusedId) ?? regular[0]!;
+  return withoutOrphanAsides(layout, focusedPane.id);
+}
+
+/**
  * Opens `thread` before or after the pane at `targetIndex`, splitting that pane's width. With
  * every pane taken it replaces the target pane's thread instead. A thread already shown stays
  * put; the caller navigates to it, which focuses its pane.
@@ -142,7 +163,7 @@ export function openSplitViewPane(
     return { panes: [pane], sizes: [1], focusedId: pane.id, asides: layout.asides };
   }
   if (layout.panes.length >= SPLIT_VIEW_MAX_PANES) {
-    return { ...layout, panes: withThread(layout, target, thread) };
+    return withoutOrphanAsides({ ...layout, panes: withThread(layout, target, thread) });
   }
   const at = side === "before" ? target : target + 1;
   const half = (layout.sizes[target] ?? 1 / layout.panes.length) / 2;
@@ -286,12 +307,12 @@ function decodeLayout(value: unknown): SplitViewLayout {
     return { ...EMPTY_SPLIT_VIEW_LAYOUT, asides };
   }
   const total = sizes.reduce((sum, size) => sum + size, 0);
-  return {
+  return withoutOrphanAsides({
     panes,
     sizes: sizes.map((size) => size / total),
     focusedId: typeof layout?.focusedId === "string" ? layout.focusedId : null,
     asides,
-  };
+  });
 }
 
 interface SplitViewStoreState {

@@ -2192,6 +2192,7 @@ export default function ChatView(props: ChatViewProps) {
         );
   const showComposerContextStrip =
     !embedded &&
+    !splitPane.aside &&
     shouldShowComposerContextStrip({
       isDraftHeroState,
       persistInActiveThreads: settings.persistComposerContextStrip,
@@ -4095,17 +4096,23 @@ export default function ChatView(props: ChatViewProps) {
     projectId: detailsProjectId,
     worktreePath: detailsWorktreePath,
   } = activeThread;
-  const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
+  const isAsidePane = splitPane.aside;
+  const hideSessionChrome = embedded || isAsidePane;
+  const detailsTaskList = hideSessionChrome ? null : findLatestTaskList(serverProjection);
 
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
-      className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
+      data-aside-pane={isAsidePane ? "true" : undefined}
+      className={cn(
+        "relative flex min-h-0 min-w-0 flex-1 overflow-hidden",
+        isAsidePane ? "bg-sidebar/40" : "bg-background",
+      )}
     >
-      {embedded ? null : (
+      {hideSessionChrome ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
-      {rightPanelControlsAtRoot && !embedded ? panelLayoutControls : null}
+      {rightPanelControlsAtRoot && !hideSessionChrome ? panelLayoutControls : null}
       <div
         className={cn(
           "flex min-h-0 min-w-0 flex-col overflow-x-hidden",
@@ -4121,7 +4128,51 @@ export default function ChatView(props: ChatViewProps) {
         inert={rightPanelMaximized}
         onMouseUp={preventMiddleClickPasteOutsideEditable}
       >
-        {embedded ? null : (
+        {embedded ? null : isAsidePane ? (
+          <header
+            ref={threadPanelPopoverAnchorRef}
+            data-chat-header
+            className={cn(
+              "relative flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center justify-between gap-2 border-b border-border/50 bg-sidebar/40 px-3",
+              isElectron && "drag-region",
+              isElectron &&
+                reserveTitleBarControlInset &&
+                splitPane.last &&
+                !inlineRightPanelOwnsTitleBar &&
+                "wco:pr-(--workspace-native-controls-inset)",
+            )}
+          >
+            <div className="flex min-w-0 items-center gap-1.5">
+              <MessageSquareQuoteIcon className="size-3.5 shrink-0 text-muted-foreground" />
+              <span className="truncate text-xs font-medium text-foreground">{gt`Side chat`}</span>
+              <span className="shrink-0 rounded-full bg-muted/70 px-1.5 py-0.5 text-3xs font-medium text-muted-foreground">
+                {gt`Read-only`}
+              </span>
+            </div>
+            <div className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]">
+              {newSideChatControl}
+              {splitPane.onClose ? (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="icon-xs"
+                        aria-label={gt`Close side chat`}
+                        data-split-pane-close
+                        className="shrink-0"
+                        onClick={splitPane.onClose}
+                      />
+                    }
+                  >
+                    <XIcon className="size-3.5" />
+                  </TooltipTrigger>
+                  <TooltipPopup side="bottom">{gt`Close side chat (Esc)`}</TooltipPopup>
+                </Tooltip>
+              ) : null}
+            </div>
+          </header>
+        ) : (
           <header
             ref={threadPanelPopoverAnchorRef}
             data-chat-header
@@ -4151,8 +4202,8 @@ export default function ChatView(props: ChatViewProps) {
               <Button
                 variant="ghost"
                 size="icon-xs"
-                aria-label={splitPane.aside ? gt`Close side chat` : gt`Close pane`}
-                title={splitPane.aside ? gt`Close side chat` : gt`Close pane`}
+                aria-label={gt`Close pane`}
+                title={gt`Close pane`}
                 data-split-pane-close
                 className="me-1.5 shrink-0 [-webkit-app-region:no-drag]"
                 onClick={splitPane.onClose}
@@ -4176,13 +4227,7 @@ export default function ChatView(props: ChatViewProps) {
               rightPanelOpen={inlineRightPanelOwnsTitleBar}
               // A pop-out is pinned to its thread, so its project is a label there.
               {...(poppedOut ? {} : { onNewThreadInProject: handleNewThreadInActiveProjectStable })}
-              trailingControl={
-                splitPane.aside
-                  ? newSideChatControl
-                  : sideChatInHeader
-                    ? sideChatControl
-                    : undefined
-              }
+              trailingControl={sideChatInHeader ? sideChatControl : undefined}
               {...(activeDraftLogicalProjectKey
                 ? { onOpenProjectSettings: handleOpenDraftProjectSettingsStable }
                 : {})}
@@ -4236,8 +4281,22 @@ export default function ChatView(props: ChatViewProps) {
             />
             <div
               {...conversationArea}
-              className="relative flex min-h-0 flex-1 flex-col bg-background"
+              className={cn(
+                "relative flex min-h-0 flex-1 flex-col",
+                isAsidePane ? "bg-sidebar/40" : "bg-background",
+              )}
             >
+              {isAsidePane &&
+              serverVisibleTurnItems.length === 0 &&
+              !isWorking &&
+              !threadDetailLoading ? (
+                <div className="pointer-events-none absolute inset-x-0 top-1/3 flex flex-col items-center gap-2 px-6 text-center">
+                  <MessageSquareQuoteIcon className="size-4 text-muted-foreground/60" />
+                  <p className="max-w-xs text-xs text-muted-foreground">
+                    {gt`Ask a quick side question without interrupting the main session.`}
+                  </p>
+                </div>
+              ) : null}
               <WorkspaceMutationIdContext value={workspaceMutationId}>
                 <ThreadTimeline
                   pendingApprovals={pendingApprovals}
@@ -4729,7 +4788,7 @@ export default function ChatView(props: ChatViewProps) {
             {canOperatePreview && activeThreadRef && activeEnvironmentServerBrowser ? (
               <PreviewSessionSync threadRef={activeThreadRef} />
             ) : null}
-            {activeThreadRef && shownPreviewMiniPlayer && !embedded ? (
+            {activeThreadRef && shownPreviewMiniPlayer && !hideSessionChrome ? (
               <ThreadPreviewMiniPlayerHost
                 key={`${activeThreadKey}:${previewMiniPlayerSourceKey(shownPreviewMiniPlayer.source)}`}
                 threadRef={activeThreadRef}
@@ -4737,7 +4796,7 @@ export default function ChatView(props: ChatViewProps) {
               />
             ) : null}
 
-            {embedded ? null : (
+            {hideSessionChrome ? null : (
               <>
                 <BranchRestoreConfirmHost
                   threadKey={activeThreadKey}
@@ -4831,7 +4890,7 @@ export default function ChatView(props: ChatViewProps) {
           </ThreadFindCanvas>
         </div>
 
-        {embedded ? null : (
+        {hideSessionChrome ? null : (
           <ChatTerminalDrawers
             activeThreadKey={activeThreadKey}
             activeTerminalOpen={Boolean(terminalUiState.terminalOpen)}
@@ -4845,12 +4904,12 @@ export default function ChatView(props: ChatViewProps) {
             onAddTerminalContext={addTerminalContextToDraftStable}
           />
         )}
-        {activeThreadRef && !embedded ? (
+        {activeThreadRef && !hideSessionChrome ? (
           <RightPanelTerminalReconciler threadRef={activeThreadRef} />
         ) : null}
       </div>
 
-      {rightPanelPresent && activeThreadRef && !embedded ? (
+      {rightPanelPresent && activeThreadRef && !hideSessionChrome ? (
         <ChatRightPanel
           ref={rightPanelTabsRef}
           sheet={shouldUsePlanSidebarSheet}

@@ -7,6 +7,7 @@ import {
   closeSplitViewPane,
   openAsideSplitViewPane,
   openSplitViewPane,
+  reconcileDraftSplitViewLayout,
   reconcileSplitViewLayout,
   resizeSplitViewPanes,
 } from "./splitViewStore";
@@ -94,6 +95,38 @@ describe("side chat panes", () => {
     expect(dismissed.layout.sizes[0]).toBeCloseTo(0.5);
     const away = reconcileSplitViewLayout(dismissed.layout, c);
     expect(ids(reconcileSplitViewLayout(away, a))).toEqual(["a", "b"]);
+  });
+
+  it("hides the focused thread's side chat while a draft is shown, and brings it back with that thread", () => {
+    const lone = asideOf(EMPTY_SPLIT_VIEW_LAYOUT, d, a);
+    const onDraft = reconcileDraftSplitViewLayout(lone);
+    expect(ids(onDraft)).toEqual(["a"]);
+    expect(onDraft.sizes).toEqual([1]);
+    // Returning to the original thread restores its side chat; promoting to a new thread does not.
+    expect(ids(reconcileSplitViewLayout(onDraft, a))).toEqual(["a", "d"]);
+    expect(ids(reconcileSplitViewLayout(onDraft, c))).toEqual(["c"]);
+
+    // In a split, only a side chat attached to the draft's replaced pane leaves.
+    const focusedOnParent = asideOf(layoutOf([a, b], a), d, a);
+    const draftOverParent = reconcileDraftSplitViewLayout(focusedOnParent);
+    expect(ids(draftOverParent)).toEqual(["a", "b"]);
+    expect(draftOverParent.sizes[0]).toBeCloseTo(0.5);
+    expect(ids(reconcileSplitViewLayout(draftOverParent, a))).toEqual(["a", "d", "b"]);
+
+    const focusedElsewhere = asideOf(layoutOf([a, b], b), d, a);
+    expect(reconcileDraftSplitViewLayout(focusedElsewhere)).toBe(focusedElsewhere);
+  });
+
+  it("drops an orphaned side chat when replacing its parent in a full split, and never duplicates a shown thread", () => {
+    const full = asideOf(layoutOf([a, b], a), d, a);
+    const replaced = openSplitViewPane(full, c, 0, "after");
+    expect(ids(replaced)).toEqual(["c", "b"]);
+    expect(replaced.sizes[0]).toBeCloseTo(0.5);
+
+    // If the side chat itself is already open as a regular pane, focusing its parent does not open a second copy.
+    const routedToAside = reconcileSplitViewLayout(asideOf(EMPTY_SPLIT_VIEW_LAYOUT, d, a), d);
+    const paired = openSplitViewPane(routedToAside, a, 0, "before");
+    expect(ids(reconcileSplitViewLayout(paired, a))).toEqual(["a", "d"]);
   });
 });
 
