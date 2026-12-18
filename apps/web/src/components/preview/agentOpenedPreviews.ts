@@ -22,6 +22,7 @@ import {
   usePreviewMiniPlayerStore,
 } from "../../previewMiniPlayerStore";
 import {
+  clearThreadPreviewState,
   previewNavStatus,
   previewStateAtom,
   previewThreadRefsAtom,
@@ -40,6 +41,7 @@ import { deviceEnvironment } from "../../state/device";
 import { readEnvironmentSupportsServerBrowser } from "../../state/entities";
 import { environmentSummaries } from "../../state/presentation";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { environmentThreadShells } from "../../state/threads";
 
 /**
  * Shows browsers an agent or another client revealed for a thread: floating
@@ -502,6 +504,22 @@ export function startEnvironmentDeviceWatches(deps: {
   };
 }
 
+/** Closes client-side browser tabs, floating previews, and preview panel surfaces for a settled thread. */
+export function clearSettledThreadPreviews(ref: ScopedThreadRef): void {
+  clearThreadPreviewState(ref);
+  useRightPanelStore.getState().clearPreviewSurfaces(ref);
+  const miniPlayer = usePreviewMiniPlayerStore.getState();
+  miniPlayer.removeThread(ref);
+  const targetKey = scopedThreadKey(ref);
+  for (const [threadKey, entry] of Object.entries(miniPlayer.byThreadKey)) {
+    const hostRef = parseScopedThreadKey(threadKey);
+    if (hostRef === null) continue;
+    if (scopedThreadKey(previewMiniPlayerSourceThreadRef(hostRef, entry.source)) === targetKey) {
+      miniPlayer.close(hostRef);
+    }
+  }
+}
+
 /**
  * Follows every thread's browser previews and connected environments whose
  * agent device access is enabled (or that currently float a device): an agent
@@ -517,6 +535,35 @@ export function startAgentOpenedPreviews(): () => void {
   const stopIndex = appAtomRegistry.subscribe(previewThreadRefsAtom, followNewThreads, {
     immediate: true,
   });
+  const wasSettledByKey = new Map<string, boolean>();
+  const syncSettledPreviews = (
+    threads: ReadonlyArray<{
+      readonly environmentId: EnvironmentId;
+      readonly id: ThreadId;
+      readonly settledOverride?: "active" | "settled" | null;
+    }>,
+  ) => {
+    const seen = new Set<string>();
+    for (const thread of threads) {
+      const ref = scopeThreadRef(thread.environmentId, thread.id);
+      const key = scopedThreadKey(ref);
+      seen.add(key);
+      const settled = thread.settledOverride === "settled";
+      const previous = wasSettledByKey.get(key);
+      wasSettledByKey.set(key, settled);
+      if (previous === false && settled) {
+        clearSettledThreadPreviews(ref);
+      }
+    }
+    for (const key of wasSettledByKey.keys()) {
+      if (!seen.has(key)) wasSettledByKey.delete(key);
+    }
+  };
+  const stopSettledObserver = appAtomRegistry.subscribe(
+    environmentThreadShells.threadShellsAtom,
+    syncSettledPreviews,
+    { immediate: true },
+  );
   const stopDeviceWatches = startEnvironmentDeviceWatches({
     registry: appAtomRegistry,
     connectedEnvironmentIdsAtom: environmentSummaries.connectedEnvironmentIdsAtom,
@@ -525,6 +572,7 @@ export function startAgentOpenedPreviews(): () => void {
   });
   return () => {
     stopIndex();
+    stopSettledObserver();
     stopDeviceWatches();
     for (const stop of followed.values()) stop();
   };

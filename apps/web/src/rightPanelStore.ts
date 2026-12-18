@@ -293,6 +293,8 @@ interface RightPanelStoreState {
     /** For tabs that closed: the tab that opened each one, to return to when it was active. */
     openerTabIds?: ReadonlyMap<string, string>,
   ) => void;
+  /** Drops browser and device preview surfaces when a thread settles. */
+  clearPreviewSurfaces: (ref: ScopedThreadRef) => void;
   reconcileFileSurfaces: (ref: ScopedThreadRef, workspaceAvailable: boolean) => void;
   /** Drops panel terminals the server listed before, in the same snapshot, and no longer does. */
   reconcileTerminalSurfaces: (
@@ -1561,6 +1563,27 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             activeSurfaceId: activeStillExists
               ? current.activeSurfaceId
               : (fallbackBrowser?.id ?? surfaces[0]?.id ?? null),
+          };
+        });
+        if (next.byThreadKey !== state.byThreadKey) set(next);
+      },
+      clearPreviewSurfaces: (ref) => {
+        const state = get();
+        const next = automaticUpdate(state, scopedThreadKey(ref), (current) => {
+          const surfaces = current.surfaces.filter(
+            (surface) => surface.kind !== "preview" && surface.kind !== "device",
+          );
+          if (surfaces.length === current.surfaces.length) return current;
+          const activeStillExists = surfaces.some(
+            (surface) => surface.id === current.activeSurfaceId,
+          );
+          return {
+            ...current,
+            isOpen: surfaces.length > 0 && current.isOpen,
+            surfaces,
+            activeSurfaceId: activeStillExists
+              ? current.activeSurfaceId
+              : (surfaces[0]?.id ?? null),
           };
         });
         if (next.byThreadKey !== state.byThreadKey) set(next);

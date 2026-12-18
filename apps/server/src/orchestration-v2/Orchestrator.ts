@@ -2203,7 +2203,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       for (const transfer of contextTransfers) {
         if (transfer.type !== "fork" || transfer.sourceThreadId !== threadId) continue;
         const child = yield* projectionStore.findThread(transfer.targetThreadId);
-        if (child?.lineage.sideChat === true && child.deletedAt === null) {
+        if (
+          (child?.lineage.sideChat === true || child?.kind === "aside") &&
+          child.deletedAt === null
+        ) {
           sideChatIds.push(child.id);
         }
       }
@@ -6643,15 +6646,25 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       );
     }
 
-    if (command.type === "thread.archive") {
+    if (command.type === "thread.archive" || command.type === "thread.settle") {
       yield* Ref.update(effects, (existing) => [
         ...existing,
         {
-          id: `effect:${command.commandId}:terminal.cleanup`,
+          id: `effect:${command.commandId}:preview.cleanup`,
           commandId: command.commandId,
           threadId: command.threadId,
-          request: { type: "terminal.cleanup" },
+          request: { type: "preview.cleanup" },
         } satisfies PendingOrchestrationEffectV2,
+        ...(command.type === "thread.archive"
+          ? [
+              {
+                id: `effect:${command.commandId}:terminal.cleanup`,
+                commandId: command.commandId,
+                threadId: command.threadId,
+                request: { type: "terminal.cleanup" },
+              } satisfies PendingOrchestrationEffectV2,
+            ]
+          : []),
       ]);
     }
   });
@@ -18103,6 +18116,21 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           effects,
           "auto-settle",
         );
+        for (const threadId of cascadeIds) {
+          const sideChat = yield* findThread(threadId);
+          if (sideChat == null || sideChat.settledOverride === "settled") continue;
+          yield* dispatchThreadMutation(
+            {
+              type: "thread.settle",
+              commandId: CommandId.make(`${command.commandId}:side-chat:${threadId}`),
+              threadId,
+              ...(command.settledAt === undefined ? {} : { settledAt: command.settledAt }),
+            },
+            events,
+            effects,
+            "side-chat",
+          );
+        }
         break;
       }
       case "thread.delete": {
@@ -18205,7 +18233,24 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         }
         break;
       }
-      case "thread.settle":
+      case "thread.settle": {
+        yield* dispatchThreadMutation(command, events, effects);
+        for (const threadId of cascadeIds) {
+          const sideChat = yield* findThread(threadId);
+          if (sideChat == null || sideChat.settledOverride === "settled") continue;
+          yield* dispatchThreadMutation(
+            {
+              ...command,
+              commandId: CommandId.make(`${command.commandId}:side-chat:${threadId}`),
+              threadId,
+            },
+            events,
+            effects,
+            "side-chat",
+          );
+        }
+        break;
+      }
       case "thread.unsettle":
       case "thread.snooze":
       case "thread.unsnooze":
@@ -19063,7 +19108,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (
       command.type === "thread.delete" ||
       command.type === "thread.archive" ||
-      command.type === "thread.unarchive"
+      command.type === "thread.unarchive" ||
+      command.type === "thread.settle" ||
+      command.type === "thread.auto-settle"
     ) {
       const cascade = threadDispatch.withLock(
         command.threadId,

@@ -66,6 +66,7 @@ import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { removeThreadDetailsExpanded } from "../threadDetailsExpandedStore";
 import { buildThreadRouteParams, resolveThreadRouteRef } from "../threadRoutes";
 import { formatWorktreePathForDisplay, getOrphanedWorktreePathForThread } from "../worktreeCleanup";
+import { clearSettledThreadPreviews } from "../components/preview/agentOpenedPreviews";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { useClientSettings } from "./useSettings";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
@@ -986,6 +987,20 @@ export function useThreadActions() {
     if (result._tag !== "Success") {
       action.finish();
       return result;
+    }
+    for (const ref of [
+      target,
+      ...readThreadShells()
+        .filter(
+          (entry) =>
+            entry.environmentId === target.environmentId &&
+            (entry.lineage.sideChat === true || entry.kind === "aside") &&
+            (entry.lineage.parentThreadId === target.threadId ||
+              (entry.forkedFrom?.type === "run" && entry.forkedFrom.threadId === target.threadId)),
+        )
+        .map((entry) => scopeThreadRef(target.environmentId, entry.id)),
+    ]) {
+      clearSettledThreadPreviews(ref);
     }
     if (wokeAt !== null) {
       markThreadVisited(scopedThreadKey(target), wokeAt);

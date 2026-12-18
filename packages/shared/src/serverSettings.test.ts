@@ -98,13 +98,14 @@ describe("serverSettings helpers", () => {
       }).storageCleanup,
     ).toEqual({
       worktreeAfterDays: null,
-      worktreeSettledAfterDays: null,
+      worktreeSettledAfterDays: 0,
       worktreeSettledArchive: false,
       worktreeOnMerge: true,
-      worktreeOnDelete: false,
+      worktreeOnDelete: true,
       worktreeUnchanged: false,
       worktreeKeepWhen: "uncommitted-changes",
-      browserArtifactsAfterDays: null,
+      settledArchiveAfterDays: 5,
+      browserArtifactsAfterDays: 7,
       logsAfterDays: 30,
     });
   });

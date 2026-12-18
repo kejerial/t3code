@@ -2667,6 +2667,74 @@ const make = Effect.gen(function* () {
       yield* Effect.yieldNow;
     }
   });
+  const cleanSettledThreads = Effect.fn("StorageCleanup.cleanSettledThreads")(function* (
+    serverSettings: ServerSettings,
+    now: number,
+  ) {
+    const days = serverSettings.storageCleanup.settledArchiveAfterDays;
+    if (days === null) return;
+    const cutoffMs = days * DAY_MS;
+    const snapshot = yield* readThreads();
+    const projectById = new Map(snapshot.projects.map((project) => [project.id, project]));
+    const activeTerminalThreads = new Set(
+      (yield* terminals.listMetadata)
+        .filter((terminal) => terminal.status === "starting" || terminal.status === "running")
+        .map((terminal) => terminal.threadId),
+    );
+    const activeParentIds = new Set<ThreadId>();
+    for (const candidate of snapshot.threads) {
+      if (candidate.archivedAt !== null) continue;
+      if (candidate.lineage.sideChat === true || candidate.kind === "aside") continue;
+      if (candidate.settledOverride !== "settled" || !threadIdle(candidate, now, serverSettings)) {
+        if (candidate.lineage.parentThreadId !== null) {
+          activeParentIds.add(candidate.lineage.parentThreadId);
+        }
+        if (candidate.launchedByThreadId != null) {
+          activeParentIds.add(candidate.launchedByThreadId);
+        }
+      }
+    }
+    for (const thread of snapshot.threads) {
+      if (
+        thread.archivedAt !== null ||
+        thread.settledOverride !== "settled" ||
+        thread.settledAt === null ||
+        thread.pinnedAt != null ||
+        thread.lineage.sideChat === true ||
+        thread.kind === "aside"
+      ) {
+        continue;
+      }
+      if (!threadIdle(thread, now, serverSettings)) continue;
+      if (activeTerminalThreads.has(thread.id) || pendingSettleScripts.has(thread.id)) continue;
+      if (activeParentIds.has(thread.id)) continue;
+      const settledFor =
+        now - Math.max(DateTime.toEpochMillis(thread.settledAt), storageCleanupActivityAt(thread));
+      if (settledFor < cutoffMs) continue;
+      const project = projectById.get(thread.projectId);
+      if (thread.worktreePath !== null && project !== undefined) {
+        yield* archiveSettledThread(thread, project.workspaceRoot);
+      } else {
+        yield* engine
+          .dispatch({
+            type: "thread.archive",
+            commandId: CommandId.make(
+              `server:archive-settled:${thread.id}:${DateTime.toEpochMillis(thread.settledAt)}`,
+            ),
+            threadId: thread.id,
+          })
+          .pipe(
+            Effect.catch((error) =>
+              Effect.logWarning("auto-archiving settled thread failed", {
+                threadId: thread.id,
+                error,
+              }),
+            ),
+          );
+      }
+    }
+  });
+
   // Only deleted threads' worktrees wait on session stops: any stop while one waits, or a stop inside one kept for another reason.
   // A deletion stays pending until a sweep that started after it finishes.
   let deletedWorktreeWaits = true;
@@ -2726,6 +2794,9 @@ const make = Effect.gen(function* () {
     deletedWorktreeWaits = deletedWorktrees.waiting;
     keptDeletedWorktrees = deletedWorktrees.kept;
     sweptDeletions = deletionsAtStart;
+    yield* cleanSettledThreads(serverSettings, now).pipe(
+      Effect.catch((error) => Effect.logWarning("settled thread auto-archive failed", { error })),
+    );
     for (const category of [
       {
         kind: "browser-artifacts" as const,
@@ -2836,6 +2907,19 @@ const make = Effect.gen(function* () {
     const changes = yield* settingsService.subscribeChanges;
     const events = engine.streamDomainEvents;
     let lastSettings = yield* settingsService.getSettings.pipe(Effect.orDie);
+    const settledSweepPending = yield* Ref.make(false);
+    const scheduleSettleSweep = Ref.getAndSet(settledSweepPending, true).pipe(
+      Effect.flatMap((pending) =>
+        pending
+          ? Effect.void
+          : Effect.sleep(SETTLE_SCRIPT_GRACE_MS + 1_000).pipe(
+              Effect.andThen(Ref.set(settledSweepPending, false)),
+              Effect.andThen(requestSweep),
+              forkParked,
+              Effect.asVoid,
+            ),
+      ),
+    );
     yield* forkParked(
       requestSweep.pipe(
         Effect.andThen(worker.drain),
@@ -2857,6 +2941,14 @@ const make = Effect.gen(function* () {
     );
     yield* forkParked(
       Stream.runForEach(events, (event) => {
+        if (event.type === "thread.settled") {
+          return anyWorktreePolicy(
+            lastSettings,
+            (rules) => rules.worktreeSettledAfterDays === 0 || rules.worktreeUnchanged,
+          )
+            ? scheduleSettleSweep
+            : Effect.void;
+        }
         if (event.type === "thread.deleted") deletions++;
         else if (
           event.type !== "provider-session.updated" ||

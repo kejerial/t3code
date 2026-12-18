@@ -473,6 +473,7 @@ function CleanupSection() {
       rules.worktreeOnDelete ||
       rules.worktreeUnchanged;
     return (
+      settings.storageCleanup.settledArchiveAfterDays !== null ||
       settings.storageCleanup.browserArtifactsAfterDays !== null ||
       settings.storageCleanup.logsAfterDays !== null ||
       enabled(resolveWorktreeCleanup(settings, null)) ||
@@ -932,6 +933,12 @@ export function StorageCleanupSections() {
   const updateSettings = useUpdateScopedSettings();
   const settings = scopedSettings.storageCleanup;
   const targetIdsKey = environmentIdsKey(targets.map((target) => target.environmentId).sort());
+  const settledArchiveMixed =
+    targets.length > 1 &&
+    targets.some(
+      (target) =>
+        target.settings.storageCleanup.settledArchiveAfterDays !== settings.settledArchiveAfterDays,
+    );
   const artifactsMixed =
     targets.length > 1 &&
     targets.some(
@@ -944,8 +951,13 @@ export function StorageCleanupSections() {
     targets.some(
       (target) => target.settings.storageCleanup.logsAfterDays !== settings.logsAfterDays,
     );
+  const settledArchiveStatusKey = useDebouncedValue(`${targetIdsKey}:${settledArchiveMixed}`, 300);
   const settledArtifactsStatus = useDebouncedValue(`${targetIdsKey}:${artifactsMixed}`, 300);
   const settledLogsStatus = useDebouncedValue(`${targetIdsKey}:${logsMixed}`, 300);
+  const settledArchiveStatus =
+    targets.length > 1 && settledArchiveStatusKey === `${targetIdsKey}:true`
+      ? gt`Mixed across selected machines`
+      : undefined;
   const artifactsStatus =
     targets.length > 1 && settledArtifactsStatus === `${targetIdsKey}:true`
       ? gt`Mixed across selected machines`
@@ -980,6 +992,24 @@ export function StorageCleanupSections() {
   return (
     <>
       <SettingsSection id="storage-artifacts" title={gt`Artifacts and logs`}>
+        <AnimatedHeight>
+          <SettingsRow
+            title={gt`Auto-clear settled threads`}
+            status={settledArchiveStatus}
+            managedPaths={["storageCleanup.settledArchiveAfterDays"]}
+            description={gt`Automatically archive settled threads after this many days so the Settled list stays clear. Archived threads remain accessible in Settings.`}
+            serverScoped
+            control={
+              <RetentionControl
+                label={gt`Auto-clear settled threads`}
+                value={settings.settledArchiveAfterDays}
+                onChange={(settledArchiveAfterDays, onFailed) =>
+                  update({ settledArchiveAfterDays }, { onFailed })
+                }
+              />
+            }
+          />
+        </AnimatedHeight>
         <AnimatedHeight>
           <SettingsRow
             title={gt`Delete old browser artifacts`}

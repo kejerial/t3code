@@ -25,6 +25,7 @@ import {
 import { hostRightPanel, useRightPanelStore } from "../../rightPanelStore";
 import {
   applyDeviceSnapshot,
+  clearSettledThreadPreviews,
   dockFloatingPreviewInPanel,
   floatPanelSurfaceOnClose,
   followPreviewSessions,
@@ -1012,5 +1013,53 @@ describe("startEnvironmentDeviceWatches", () => {
 
     stop();
     registry.dispose();
+  });
+});
+
+describe("clearSettledThreadPreviews", () => {
+  it("clears browser panes, device panes, floating previews, and local preview state", () => {
+    setup();
+    reconcilePreviewServerSessions(ref, {
+      sessions: [
+        {
+          threadId: "thread-1",
+          tabId: "tab_live",
+          navStatus: { _tag: "Success", url: "http://localhost:5173/", title: "App" },
+          canGoBack: false,
+          canGoForward: false,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          runtime: "server",
+          reveal: true,
+        },
+      ],
+      serverEpoch: "server-a",
+      revision: 1,
+    });
+    const rightPanel = useRightPanelStore.getState();
+    rightPanel.openBrowser(ref, "tab_live");
+    rightPanel.openBrowser(ref, null);
+    rightPanel.openDevice(ref, {
+      hostId: "host-1",
+      deviceId: "pixel",
+      platform: "android",
+      name: "Pixel",
+    });
+    usePreviewMiniPlayerStore.getState().open(ref, browserMiniPlayerSource("tab_live"));
+
+    clearSettledThreadPreviews(ref);
+
+    expect(readThreadPreviewState(ref).sessions).toEqual({});
+    expect(useRightPanelStore.getState().byThreadKey[threadKey]).toBeUndefined();
+    expect(usePreviewMiniPlayerStore.getState().byThreadKey[threadKey]).toBeUndefined();
+
+    // Non-preview surfaces (such as Diff) remain intact when preview surfaces clear.
+    rightPanel.open(ref, "diff");
+    rightPanel.openBrowser(ref, null);
+    clearSettledThreadPreviews(ref);
+    expect(useRightPanelStore.getState().byThreadKey[threadKey]).toMatchObject({
+      isOpen: true,
+      activeSurfaceId: "diff",
+      surfaces: [{ id: "diff", kind: "diff" }],
+    });
   });
 });

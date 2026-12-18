@@ -31,6 +31,7 @@ import * as Semaphore from "effect/Semaphore";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
+import * as DeviceService from "../device/DeviceService.ts";
 import * as GitManager from "../git/GitManager.ts";
 import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
 import * as RepositoryIdentityResolver from "../project/RepositoryIdentityResolver.ts";
@@ -331,6 +332,7 @@ export const make = Effect.gen(function* () {
     quietOpenReadAt.clear();
   });
   const terminals = yield* TerminalManager.TerminalManager;
+  const devices = yield* Effect.serviceOption(DeviceService.DeviceService);
   const projectScripts = yield* ProjectSetupScriptRunner.ProjectSetupScriptRunner;
   // Repeated thread.settled retains settledAt; run the action only once per settlement.
   const settleActionRunAt = new Map<ThreadId, number>();
@@ -907,7 +909,18 @@ export const make = Effect.gen(function* () {
       // The settlement's write persisted the queue entry; marking it here keeps storage cleanup
       // off the worktree while its terminals close.
       if (settledAt !== null) yield* pendingSettleScripts.enqueue(threadId, settledAt);
-      yield* terminals.closeOnSettle({ threadId });
+      yield* terminals.close({ threadId, deleteHistory: true });
+      if (Option.isSome(devices)) {
+        const sessions = yield* devices.value.sessionsForThread(threadId);
+        yield* Effect.forEach(
+          sessions,
+          (session) =>
+            devices.value
+              .close({ threadId, hostId: session.hostId, deviceId: session.deviceId })
+              .pipe(Effect.ignore),
+          { concurrency: 1, discard: true },
+        );
+      }
       if (settledAt === null) return;
       yield* runSettleScript(threadId, settledAt).pipe(FiberSet.run(settleScriptRuns));
     },
