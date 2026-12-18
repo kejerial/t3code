@@ -252,6 +252,44 @@ describe("buildSidebarThreadTree", () => {
       loopB.id,
     ]);
   });
+
+  it("clears settled children from an active parent and nests them only under a settled parent", () => {
+    const settledChild = subagentOf("thread-settled-child", root.id, {
+      settledOverride: "settled",
+      settledAt: "2026-03-02T00:00:00.000Z",
+    });
+    const settledParent = makeThreadFixture({
+      id: ThreadId.make("thread-settled-parent"),
+      environmentId,
+      settledOverride: "settled",
+      settledAt: "2026-03-01T00:00:00.000Z",
+    });
+    const settledChildOfSettled = subagentOf("thread-settled-under-settled", settledParent.id, {
+      settledOverride: "settled",
+      settledAt: "2026-03-02T00:00:00.000Z",
+    });
+    const activeChildOfSettled = subagentOf("thread-active-under-settled", settledParent.id);
+
+    const tree = buildSidebarThreadTree([
+      root,
+      child,
+      settledChild,
+      settledParent,
+      settledChildOfSettled,
+      activeChildOfSettled,
+    ]);
+
+    expect(tree.childrenByParentKey.get(key(root))?.map((thread) => thread.id)).toEqual([child.id]);
+    expect(tree.childrenByParentKey.get(key(settledParent))?.map((thread) => thread.id)).toEqual([
+      settledChildOfSettled.id,
+    ]);
+    expect(
+      filterVisibleThreadListThreads(
+        [root, child, settledChild, settledParent, settledChildOfSettled, activeChildOfSettled],
+        { nestedKeys: tree.parentKeyByKey },
+      ).map((thread) => thread.id),
+    ).toEqual([root.id, settledChild.id, settledParent.id, activeChildOfSettled.id]);
+  });
 });
 
 function makeLatestRun(overrides?: {

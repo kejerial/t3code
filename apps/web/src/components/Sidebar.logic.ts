@@ -876,6 +876,7 @@ type SidebarTreeThread = Pick<
   | "archivedAt"
   | "deletedAt"
   | "createdAt"
+  | "settledOverride"
 >;
 
 export interface SidebarThreadTree<T> {
@@ -919,6 +920,7 @@ export function buildSidebarThreadTree<T extends SidebarTreeThread>(
   const byKey = new Map(threads.map((thread) => [sidebarTreeKey(thread), thread] as const));
   const listed = (thread: SidebarTreeThread) =>
     thread.archivedAt === null && thread.deletedAt === null;
+  const settled = (thread: SidebarTreeThread) => thread.settledOverride === "settled";
   const parentKeyByKey = new Map<string, string>();
   const rowlessKeys = new Set<string>();
   const crossProjectKeys = new Set<string>();
@@ -933,7 +935,14 @@ export function buildSidebarThreadTree<T extends SidebarTreeThread>(
       continue;
     }
     const parent = parentKey === null ? undefined : byKey.get(parentKey);
-    if (parentKey === null || parent === undefined || !listed(thread) || !listed(parent)) continue;
+    if (
+      parentKey === null ||
+      parent === undefined ||
+      !listed(thread) ||
+      !listed(parent) ||
+      settled(thread) !== settled(parent)
+    )
+      continue;
     parentKeyByKey.set(sidebarTreeKey(thread), parentKey);
     if (parent.environmentId !== thread.environmentId || parent.projectId !== thread.projectId) {
       crossProjectKeys.add(sidebarTreeKey(thread));

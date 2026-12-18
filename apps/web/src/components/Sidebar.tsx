@@ -669,7 +669,13 @@ function useSidebarThreads(input: {
     [snoozedThreads, "snoozed"],
     [settledThreads, "settled"],
   ] as const) {
-    for (const thread of list) sectionByThreadKey.set(threadShellKey(thread), section);
+    for (const thread of list) {
+      const key = threadShellKey(thread);
+      sectionByThreadKey.set(key, section);
+      for (const child of sidebarChildRows(threadTree, key, collapsedParentKeys)) {
+        sectionByThreadKey.set(child.key, section);
+      }
+    }
   }
   return {
     ...partition,
@@ -4066,8 +4072,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 childCount={child.childCount}
                                 childrenExpanded={child.expanded}
                                 onToggleChildren={toggleThreadChildren}
-                                variantAction="settle"
-                                settlementSupported={false}
+                                variantAction={
+                                  thread.settledOverride === "settled" ? "unsettle" : "settle"
+                                }
+                                settlementSupported={serverConfigs.has(thread.environmentId)}
                                 snoozeSupported={false}
                                 pinningSupported={false}
                                 multiplePullRequestsSupported={serverConfigs.has(
@@ -4076,7 +4084,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 isPinned={false}
                                 dropVerb={null}
                                 dragOverPinned={false}
-                                sweepAction={null}
+                                sweepAction={
+                                  actionSweep?.keys.has(childKey) ? actionSweep.action : null
+                                }
                                 snoozeWakeLabelText={null}
                                 wokeAt={null}
                                 isActive={routeRowThreadKey === childKey}
