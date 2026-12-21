@@ -414,7 +414,7 @@ export const olderSettledTitleCandidatesQuery = (
     json_extract(
       threads.payload_json,
       '$.title', '$.branch', '$.pullRequests', '$.linkedPullRequest', '$.branchPullRequest',
-      '$.issues', '$.opens', '$.createdAt', '$.createdBy', '$.pinnedAt'
+      '$.issues', '$.opens', '$.createdAt', '$.createdBy', '$.pinnedAt', '$.kind'
     ) AS fields,
     projects.title AS "projectTitle"
   FROM orchestration_v2_projection_threads AS threads
@@ -474,6 +474,7 @@ export const messageHitsQuery = (
       AND projects.deleted_at IS NULL
       ${projectIds === null ? sql`` : sql`AND threads.project_id IN (SELECT value FROM json_each(${projectIds}))`}
       AND threads.thread_id NOT IN (SELECT value FROM json_each(${excludedThreadIds}))
+      AND json_extract(threads.payload_json, '$.kind') IS NOT 'aside'
   `;
   // SQLite checks the join to eligible after every WHERE term, so with a project scope most
   // hits would pay for the run lookups and text checks below before eligible drops them.
@@ -692,6 +693,7 @@ const decodeOlderSettledFields = Schema.decodeUnknownEffect(
       IsoDateTime,
       Schema.NullOr(Schema.String),
       Schema.NullOr(Schema.String),
+      Schema.NullOr(Schema.String),
     ]),
   ),
 );
@@ -745,6 +747,7 @@ interface CachedSubject {
 
 interface OlderSettledSubject extends CachedSubject {
   readonly environmentLabel: string | null;
+  readonly aside: boolean;
 }
 
 interface TitleCandidateSubject extends CachedSubject {
@@ -875,6 +878,7 @@ export const make = Effect.gen(function* () {
       WHERE ${searchableThreadCondition(sql, "threads")}
         AND projects.deleted_at IS NULL
         ${projectId === null ? sql`` : sql`AND threads.project_id = ${projectId}`}
+        AND json_extract(threads.payload_json, '$.kind') IS NOT 'aside'
     `,
   });
 
@@ -901,6 +905,7 @@ export const make = Effect.gen(function* () {
         AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledOverride') END) = 'settled'
         AND (CASE WHEN json_valid(threads.payload_json) THEN json_extract(threads.payload_json, '$.settledAt') END) < ${before}
         AND ${searchableThreadCondition(sql, "threads")}
+        AND json_extract(threads.payload_json, '$.kind') IS NOT 'aside'
         AND (${projectIds} IS NULL
           OR threads.project_id IN (SELECT value FROM json_each(${projectIds})))
     `,
@@ -1215,12 +1220,14 @@ export const make = Effect.gen(function* () {
           createdAt,
           createdBy,
           pinnedAt,
+          kind,
         ]): OlderSettledSubject => {
           const opens = decodeOpens(rawOpens);
           return {
             fields: row.fields,
             projectTitle: row.projectTitle,
             environmentLabel,
+            aside: kind === "aside",
             createdAt,
             createdBy,
             base: {
@@ -1264,7 +1271,8 @@ export const make = Effect.gen(function* () {
     );
     olderSettledSubjects = kept;
     const ranked = yield* rankTitles({
-      candidates,
+      // The SQL filter would parse every payload a second time; the kind rides the one extract.
+      candidates: candidates.filter((candidate) => !candidate.aside),
       normalizedQuery,
       now,
       picks: true,

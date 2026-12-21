@@ -41,7 +41,6 @@ export const searchableThreadCondition = (sql: SqlClient.SqlClient, alias = "thr
   AND ${alias}.archived_at IS NULL
   AND (CASE WHEN json_valid(${alias}.payload_json) THEN json_extract(${alias}.payload_json, '$.lineage.relationshipToParent') END) IS NOT 'subagent'
   AND (CASE WHEN json_valid(${alias}.payload_json) THEN json_extract(${alias}.payload_json, '$.lineage.sideChat') END) IS NOT 1
-  AND (CASE WHEN json_valid(${alias}.payload_json) THEN json_extract(${alias}.payload_json, '$.kind') END) IS NOT 'aside'
   AND NOT (
     json_valid(${alias}.payload_json) IS 1
     AND (
