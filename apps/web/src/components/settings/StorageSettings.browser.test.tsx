@@ -109,6 +109,7 @@ function setup() {
       worktreeAfterDays: null,
       worktreeSettledAfterDays: null,
       worktreeSettledArchive: false,
+      settledArchiveAfterDays: null,
       worktreeOnMerge: false,
       worktreeOnDelete: false,
       worktreeUnchanged: false,

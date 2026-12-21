@@ -3,12 +3,12 @@ import type { ServerProvider, ServerProviderUsageWindow } from "@t3tools/contrac
 import { remainingPercent } from "@t3tools/shared/usageLimits";
 import { formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import * as Schema from "effect/Schema";
-import { msg, T, useGT } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { memo } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
-import { m } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
@@ -159,7 +159,7 @@ function CollapsedAccount({
   );
 }
 
-function poolDescription(pool: SidebarUsagePool) {
+function poolDescription(pool: SidebarUsagePool, m: MessageResolver) {
   return pool.readableCount > 1
     ? m(
         msg`Average of ${{ count: pool.readableCount }} accounts on ${{ source: pool.sourceLabel }}, weighted equally: the hub reports percent used, not plan size. Resets show the next account to reset.`,
@@ -259,6 +259,7 @@ function PoolMembers({ pool, now }: { readonly pool: SidebarUsagePool; readonly 
 }
 
 function ExpandedPool({ pool, now }: { readonly pool: SidebarUsagePool; readonly now: number }) {
+  const m = useMessages();
   return (
     <li className="flex flex-col gap-1.5" data-testid="sidebar-usage-pool">
       <Tooltip>
@@ -272,7 +273,7 @@ function ExpandedPool({ pool, now }: { readonly pool: SidebarUsagePool; readonly
           />
           <span className="truncate font-medium text-sidebar-foreground">{pool.name}</span>
         </TooltipTrigger>
-        <TooltipPopup side="right">{poolDescription(pool)}</TooltipPopup>
+        <TooltipPopup side="right">{poolDescription(pool, m)}</TooltipPopup>
       </Tooltip>
       {pool.windows.map((window) => (
         <WindowRow key={window.id} driver={pool.driver} window={window} now={now} />

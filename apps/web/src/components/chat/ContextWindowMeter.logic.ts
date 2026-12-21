@@ -1,6 +1,6 @@
 import type { ModelSelection, ProviderInstanceId } from "@t3tools/contracts";
 import { msg } from "gt-react";
-import { getActiveLocale, m, type MessageResolver } from "~/i18n/messages";
+import { type MessageResolver } from "~/i18n/messages";
 import { type ProviderInstanceEntry } from "../../providerInstances";
 import { getDisplayModelName, type ModelEsque } from "./providerIconUtils";
 
@@ -27,9 +27,9 @@ export function resolveContextWindowModelDisplayName(
 
 export function formatContextWindowCompactionMessage(
   modelDisplayName: string | null | undefined,
-  autoCompactThreshold?: number | null,
-  resolve: MessageResolver = m,
-  locale: string = getActiveLocale(),
+  autoCompactThreshold: number | null | undefined,
+  resolve: MessageResolver,
+  locale: string | undefined,
 ): string {
   if (typeof autoCompactThreshold === "number" && autoCompactThreshold > 0) {
     return resolve(

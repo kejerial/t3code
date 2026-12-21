@@ -199,6 +199,7 @@ export function ContextWindowMeter(props: {
                 modelDisplayName,
                 usage.autoCompactThreshold,
                 messages,
+                formattingLocale,
               )}
             </div>
           ) : null}
