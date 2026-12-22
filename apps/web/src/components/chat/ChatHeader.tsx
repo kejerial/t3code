@@ -67,6 +67,8 @@ interface ChatHeaderProps {
   parentThreadLink: { threadId: ThreadId; title: string } | null;
   onOpenThread: (threadId: ThreadId) => void;
   rightPanelOpen: boolean;
+  /** How much trailing space the fixed corner controls occupy over this header. */
+  cornerControlsInset?: "none" | "single" | "double" | "triple" | "quad";
   /** Omitted where the project is a plain label: a thread pop-out starts no threads. */
   onNewThreadInProject?: (() => void) | undefined;
   onOpenProjectSettings?: (() => void) | undefined;
@@ -94,6 +96,7 @@ export const ChatHeader = memo(function ChatHeader({
   parentThreadLink,
   onOpenThread,
   rightPanelOpen,
+  cornerControlsInset,
   onNewThreadInProject,
   onOpenProjectSettings,
   trailingControl,
@@ -295,12 +298,16 @@ export const ChatHeader = memo(function ChatHeader({
       />
     </>
   ) : null;
+  const resolvedCornerControlsInset = cornerControlsInset ?? (rightPanelOpen ? "single" : "triple");
   return (
     <div
       ref={breadcrumbContainerRef}
       className={cn(
         "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
-        rightPanelOpen ? "pr-10" : "pr-24",
+        resolvedCornerControlsInset === "single" && "pr-10",
+        resolvedCornerControlsInset === "double" && "pr-16",
+        resolvedCornerControlsInset === "triple" && "pr-28 sm:pr-24",
+        resolvedCornerControlsInset === "quad" && "pr-36 sm:pr-32",
       )}
       onContextMenu={handleHeaderContextMenu}
     >

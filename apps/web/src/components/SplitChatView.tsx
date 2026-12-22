@@ -205,6 +205,7 @@ export function SplitChatView({
               index={index}
               focused={focused}
               takeFocus={pane.aside || (focused && userFocus?.paneId !== pane.id)}
+              asideSheetOpen={sheetAside !== undefined}
               background={background}
               full={layout.panes.length >= SPLIT_VIEW_MAX_PANES}
               splitEnabled={splitEnabled}
@@ -230,7 +231,7 @@ export function SplitChatView({
           <SheetPopup
             side="right"
             showCloseButton={false}
-            className="h-full w-[calc(100%-(--spacing(8)))] max-w-lg"
+            className="h-full w-[calc(100%-(--spacing(12)))] max-w-lg"
           >
             <SplitPane
               pane={sheetAside}
@@ -240,6 +241,7 @@ export function SplitChatView({
               index={0}
               focused={false}
               takeFocus
+              asideSheetOpen={false}
               background={background}
               full={false}
               splitEnabled={false}
@@ -264,6 +266,7 @@ function SplitPane({
   index,
   focused,
   takeFocus,
+  asideSheetOpen,
   background,
   full,
   splitEnabled,
@@ -280,6 +283,7 @@ function SplitPane({
   index: number;
   focused: boolean;
   takeFocus: boolean;
+  asideSheetOpen: boolean;
   background: boolean;
   full: boolean;
   splitEnabled: boolean;
@@ -340,6 +344,7 @@ function SplitPane({
             last: index === count - 1,
             takeFocus,
             aside: pane.aside,
+            asideSheetOpen,
             onClose,
           }}
         >

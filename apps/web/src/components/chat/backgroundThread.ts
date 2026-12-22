@@ -19,6 +19,8 @@ export interface SplitPaneInfo {
   readonly takeFocus: boolean;
   /** A side chat: in the background for shortcuts, yet it takes the caret when it opens. */
   readonly aside: boolean;
+  /** True while a side chat sheet covers the window's top-right titlebar controls. */
+  readonly asideSheetOpen: boolean;
   /** Closes this pane; null when it is the only one. A side chat's close deletes its thread. */
   readonly onClose: (() => void) | null;
 }
@@ -30,6 +32,7 @@ export const SplitPaneContext = createContext<SplitPaneInfo>({
   last: true,
   takeFocus: true,
   aside: false,
+  asideSheetOpen: false,
   onClose: null,
 });
 

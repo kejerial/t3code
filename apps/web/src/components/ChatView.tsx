@@ -4217,7 +4217,8 @@ export default function ChatView(props: ChatViewProps) {
   );
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
   // The controls sit at the window corner, so only the focused pane draws them.
-  const panelLayoutControls = splitPane.focused ? (
+  const showWindowTitlebarControls = splitPane.focused && !splitPane.asideSheetOpen;
+  const panelLayoutControls = showWindowTitlebarControls ? (
     <WorkspaceTitlebarControls
       showMaximizeControl={!shouldUsePlanSidebarSheet}
       rightPanelOpen={rightPanelOpen}
@@ -4229,6 +4230,16 @@ export default function ChatView(props: ChatViewProps) {
       {panelToggleControls}
     </WorkspaceTitlebarControls>
   ) : null;
+  const sideChatInCornerControls = !sideChatInHeader && sideChatControl !== null;
+  const headerCornerControlsInset = inlineRightPanelOwnsTitleBar
+    ? sideChatInCornerControls
+      ? "double"
+      : "single"
+    : !splitPane.last
+      ? "none"
+      : sideChatInCornerControls
+        ? "quad"
+        : "triple";
   const workspaceFileDropHandlers = makeWorkspaceFileDropHandlers({
     setDragActive: setIsWorkspaceFileDragActive,
     addFiles: addDroppedFilesToComposer,
@@ -4296,7 +4307,12 @@ export default function ChatView(props: ChatViewProps) {
                 {gt`Read-only`}
               </span>
             </div>
-            <div className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]">
+            <div
+              className={cn(
+                "flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]",
+                splitPane.last && splitPane.count > 1 && "mr-26",
+              )}
+            >
               {newSideChatControl}
               {splitPane.onClose ? (
                 <Tooltip>
@@ -4344,7 +4360,9 @@ export default function ChatView(props: ChatViewProps) {
               />
             ) : null}
             {!rightPanelControlsAtRoot && !rightPanelControlsInPanel ? panelLayoutControls : null}
-            {inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
+            {inlineRightPanelOwnsTitleBar && !splitPane.asideSheetOpen
+              ? threadPanelHeaderControl
+              : null}
             {splitPane.onClose ? (
               <Button
                 variant="ghost"
@@ -4372,6 +4390,7 @@ export default function ChatView(props: ChatViewProps) {
               parentThreadLink={headerParentThreadLink}
               onOpenThread={onOpenRelatedThreadStable}
               rightPanelOpen={inlineRightPanelOwnsTitleBar}
+              cornerControlsInset={headerCornerControlsInset}
               // A pop-out is pinned to its thread, so its project is a label there.
               {...(poppedOut ? {} : { onNewThreadInProject: handleNewThreadInActiveProjectStable })}
               trailingControl={sideChatInHeader ? sideChatControl : undefined}
