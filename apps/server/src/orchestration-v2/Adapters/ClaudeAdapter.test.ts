@@ -11229,6 +11229,31 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
         }).pipe(Effect.provide(layerAdapterTest)),
     );
 
+    it.effect("demotes a reply a Stop hook asks Claude to send again in full", () =>
+      Effect.gen(function* () {
+        const h = yield* makeClaudeHarness();
+        yield* h.startTurn("Check the changes.");
+        yield* h.claude.emitAll([
+          F.assistantText("Here is the draft."),
+          stopHookFeedback("a", "./other.sh", "Run the linter."),
+          stopHookFeedback("b", "./review.sh", "Resend it. <!-- t3code:replaces-reply -->"),
+          stopHookFeedback("c", "./other.sh", "Run the tests."),
+          F.assistantText("Here is the rewrite."),
+          F.result({ result: "Here is the rewrite." }),
+        ]);
+        assert.equal((yield* h.awaitTerminal(1)).status, "completed");
+        const items = h.harness.eventsOf("turn_item.updated").map((e) => e.turnItem);
+        const draft = items.findLast(
+          (item) => item.type === "assistant_message" && item.text === "Here is the draft.",
+        );
+        assert.equal(draft?.type === "assistant_message" && draft.phase, "commentary");
+        assert.include(
+          stopHookEffects(h.harness.events()),
+          "Stop hook asked Claude to continue: [./review.sh]: Resend it.",
+        );
+      }).pipe(Effect.provide(layerAdapterTest)),
+    );
+
     it.effect(
       "tracks /goal through unmet checks until Claude stops and clears via /goal clear without chat noise",
       () =>
