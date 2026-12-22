@@ -133,16 +133,23 @@ describe("SidebarUsageLimits", () => {
     ).not.toBeNull();
   });
 
-  it("collapses to one weekly bar per account and remembers it", async () => {
+  it("collapses to one weekly bar per account with provider labels and remembers it", async () => {
     localStorage.clear();
-    setup({ sources: [hub] });
+    const codex = {
+      ...directAlpha,
+      instanceId: ProviderInstanceId.make("codex"),
+      driver: ProviderDriverKind.make("codex"),
+      auth: { status: "authenticated", email: "alpha@example.com" },
+      usageLimits: { checkedAt, windows: windows(10, 15) },
+    } as unknown as ServerProvider;
+    setup({ providers: [codex], sources: [hub] });
     await using screen = await render(<SidebarUsageLimits />);
     await act(() =>
       screen.container
         .querySelector<HTMLButtonElement>('[data-testid="sidebar-usage-toggle"]')
         ?.click(),
     );
-    expect(rows(screen.container)).toEqual(["alpha60%", "beta20%"]);
+    expect(rows(screen.container)).toEqual(["Claude · alpha60%", "Claude · beta20%", "Codex85%"]);
 
     await using again = await render(<SidebarUsageLimits />);
     expect(

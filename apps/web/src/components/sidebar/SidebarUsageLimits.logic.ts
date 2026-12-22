@@ -22,7 +22,7 @@ export interface SidebarUsageAccount {
   readonly provider: string;
   /** Account email, or the instance name when the provider reports none. */
   readonly identity: string;
-  /** Short name for a collapsed row: the email's local part. */
+  /** Label for a collapsed row: provider name, plus account local part when a provider has multiple accounts. */
   readonly label: string;
   /** Short windows first: the 5-hour session, then weekly, then anything longer. */
   readonly windows: readonly ServerProviderUsageWindow[];
@@ -61,29 +61,42 @@ export function usageTone(window: ServerProviderUsageWindow): SidebarUsageTone {
 
 /** Accounts with at least one bar, named by provider and email. */
 function sidebarUsageAccounts(accounts: readonly LimitAccount[]): readonly SidebarUsageAccount[] {
-  return accounts
-    .flatMap((account): SidebarUsageAccount[] => {
-      // Antigravity's Claude/GPT ("3p-") quota still gates sends; the sidebar shows only Gemini.
-      const shown =
-        account.driver === "antigravity"
-          ? account.limits.windows.filter((window) => !window.id.startsWith("3p-"))
-          : account.limits.windows;
-      const windows = sortWindows(mainUsageWindows(shown));
-      const primary = primaryWindow(windows);
-      if (!primary) return [];
-      const email = account.email?.trim();
-      const identity = email || account.displayName || "Account";
-      return [
-        {
-          key: account.key,
-          driver: account.driver,
-          provider: providerName(account.driver),
-          identity,
-          label: email?.split("@")[0] || identity,
-          windows,
-          primary,
-        },
-      ];
+  const entries = accounts.flatMap((account) => {
+    // Antigravity's Claude/GPT ("3p-") quota still gates sends; the sidebar shows only Gemini.
+    const shown =
+      account.driver === "antigravity"
+        ? account.limits.windows.filter((window) => !window.id.startsWith("3p-"))
+        : account.limits.windows;
+    const windows = sortWindows(mainUsageWindows(shown));
+    const primary = primaryWindow(windows);
+    if (!primary) return [];
+    const email = account.email?.trim();
+    const identity = email || account.displayName || "Account";
+    const provider = providerName(account.driver);
+    const shortIdentity = email?.split("@")[0] || identity;
+    return [{ account, provider, identity, shortIdentity, windows, primary }];
+  });
+  const countByDriver = new Map<string, number>();
+  for (const entry of entries) {
+    const key = String(entry.account.driver);
+    countByDriver.set(key, (countByDriver.get(key) ?? 0) + 1);
+  }
+  return entries
+    .map(({ account, provider, identity, shortIdentity, windows, primary }) => {
+      const multipleForDriver = (countByDriver.get(String(account.driver)) ?? 0) > 1;
+      const label =
+        multipleForDriver && shortIdentity.toLowerCase() !== provider.toLowerCase()
+          ? `${provider} · ${shortIdentity}`
+          : provider;
+      return {
+        key: account.key,
+        driver: account.driver,
+        provider,
+        identity,
+        label,
+        windows,
+        primary,
+      };
     })
     .toSorted(
       (left, right) =>

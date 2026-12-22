@@ -58,10 +58,12 @@ function UsageBar({
 }
 
 function WindowTooltip({
+  title,
   window,
   now,
   children,
 }: {
+  readonly title?: string;
   readonly window: ServerProviderUsageWindow;
   readonly now: number;
   readonly children: React.ReactElement;
@@ -77,6 +79,7 @@ function WindowTooltip({
       <TooltipTrigger render={children} />
       <TooltipPopup side="right">
         <div className="flex flex-col gap-0.5">
+          {title ? <span className="font-medium text-foreground">{title}</span> : null}
           <span className="text-foreground">
             {gt`${{ label: window.label }}: ${{ remaining: remainingPercent(window) }}% left`}
           </span>
@@ -139,7 +142,7 @@ function CollapsedAccount({
   const window = account.primary;
   return (
     <li data-testid="sidebar-usage-account">
-      <WindowTooltip window={window} now={now}>
+      <WindowTooltip title={`${account.provider} · ${account.identity}`} window={window} now={now}>
         <div
           role="img"
           tabIndex={0}
@@ -287,7 +290,7 @@ function CollapsedPool({ pool, now }: { readonly pool: SidebarUsagePool; readonl
   const window = pool.primary;
   return (
     <li data-testid="sidebar-usage-pool">
-      <WindowTooltip window={window} now={now}>
+      <WindowTooltip title={pool.name} window={window} now={now}>
         <div
           role="img"
           tabIndex={0}
