@@ -3192,6 +3192,12 @@ function nextClaudeGoal(
   };
 }
 
+/**
+ * A Stop hook puts this in its block reason when it asks for the whole reply again, so the
+ * rejected reply folds away. Without it the next reply can be a short addendum to the answer.
+ */
+const CLAUDE_STOP_HOOK_REPLACES_REPLY = "<!-- t3code:replaces-reply -->";
+
 /** What a blocking Stop hook told Claude when it continued the root turn, or undefined. */
 function claudeStopHookFeedback(message: SDKMessage): string | undefined {
   if (
@@ -5686,7 +5692,7 @@ function buildAssistantArtifacts(input: {
   readonly completedAt: DateTime.Utc;
   // A streamed message keeps its first timestamp across updates.
   readonly createdAt?: DateTime.Utc;
-  readonly finalAnswer?: boolean;
+  readonly phase?: "commentary" | "final_answer";
 }): {
   readonly node: OrchestrationV2ExecutionNode;
   readonly message: OrchestrationV2ConversationMessage;
@@ -5761,7 +5767,7 @@ function buildAssistantArtifacts(input: {
       completedAt,
       updatedAt: input.completedAt,
       type: "assistant_message",
-      ...(input.finalAnswer === true ? { phase: "final_answer" as const } : {}),
+      ...(input.phase === undefined ? {} : { phase: input.phase }),
       messageId,
       text: input.text,
       streaming,
@@ -10882,7 +10888,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly startedAt: DateTime.Utc;
           readonly completedAt: DateTime.Utc;
           readonly createdAt?: DateTime.Utc;
-          readonly finalAnswer?: boolean;
+          readonly phase?: "commentary" | "final_answer";
         }) {
           const ordinal = yield* resolveItemOrdinal(input.context, input.nativeItemId);
           const artifacts = buildAssistantArtifacts({
@@ -10896,7 +10902,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             startedAt: input.startedAt,
             completedAt: input.completedAt,
             ...(input.createdAt === undefined ? {} : { createdAt: input.createdAt }),
-            ...(input.finalAnswer === undefined ? {} : { finalAnswer: input.finalAnswer }),
+            ...(input.phase === undefined ? {} : { phase: input.phase }),
           });
           yield* Effect.all(
             [
@@ -12899,6 +12905,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             const now = yield* DateTime.now;
             // Claude ended its native turn on this reply; the run continues only for the hook.
             const answer = context.assistant.lastReply;
+            const replaced = stopHookFeedback.includes(CLAUDE_STOP_HOOK_REPLACES_REPLY);
             if (answer !== null) {
               yield* publishAssistantArtifacts({
                 context,
@@ -12906,8 +12913,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 createdAt: answer.startedAt,
                 status: "completed",
                 completedAt: now,
-                finalAnswer: true,
+                phase: replaced ? "commentary" : "final_answer",
               });
+              // Another hook blocking the same stop must not restore the replaced reply.
+              if (replaced) context.assistant.lastReply = null;
             }
             const nativeItemId =
               message.uuid ?? `stop-hook:${context.providerTurnId}:${context.itemOrdinals.size}`;
@@ -12937,7 +12946,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 source: { kind: "system" },
                 outcome: "updated",
                 summary: "Stop hook asked Claude to continue",
-                detail: stopHookFeedback.trim(),
+                detail: stopHookFeedback.replaceAll(CLAUDE_STOP_HOOK_REPLACES_REPLY, "").trim(),
                 startedAt: now,
                 completedAt: now,
                 updatedAt: now,
@@ -14397,7 +14406,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   createdAt: answer.startedAt,
                   status: "completed",
                   completedAt,
-                  finalAnswer: true,
+                  phase: "final_answer",
                 });
               }
               return;
