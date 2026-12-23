@@ -2448,10 +2448,13 @@
   "eaa192350a5a77de": "Checkout rápido de worktrees",
   "852caba091be79ab": "En un Mac, clona los nuevos worktrees desde un checkout en caché en la carpeta de inicio de T3 en lugar de escribir cada archivo. Usa el checkout normal de Git cuando no puede. Al desactivarlo se elimina la caché.",
   "bfe8496c33b2169d": "Compactación en segundo plano",
+  "5dfa78d1f00c1755": "Rotación automática de sesión",
   "889c35cc22f62748": "Pasarela MCP",
   "4674823505f89562": "Los agentes acceden a los servidores MCP HTTP a través de T3 Code, que inicia sesión en ellos y mantiene la sesión fuera de la configuración del agente. Los servidores con sesión iniciada en otro lugar vuelven a iniciarla aquí. Los hilos abiertos cambian cuando su agente se reinicia.",
   "6bcab932555ed08c": "Los informes se envían al equipo de T3. Los que solicitas se te muestran primero en una tarjeta, con un resumen de los turnos recientes. Activa «Incluir la conversación» ahí para añadir los mensajes de los turnos de los que trata el informe.",
   "e16a9dad2a2b646f": "Conecta un entorno para probar sus betas.",
+  "ac7a112bd2ab2f81": "Umbral de ejecuciones para rotación",
+  "9175ab660c2019e1": "Umbral de compactaciones para rotación",
   "2e9a0d339c3466d9": "La barra inferior muestra las tres primeras secciones activadas junto con Ajustes. Las secciones restantes aparecen en la parte superior de Ajustes. Las secciones ocultas solo aparecen aquí. Ajustes siempre permanece al final. Guardado en este dispositivo.",
   "55e1dbf06069a49a": "Orden de las pestañas",
   "2d1af586539c9b77": "Oculta",
@@ -3922,6 +3925,10 @@
     ]
   ],
   "62f99ca5873199c0": [["open"], " abiertas · ", ["linked"], " vinculadas"],
+  "fec9d736afc7b7ba": ["Continuado desde la parte ", ["part"]],
+  "7bf10e8b1efbb2bd": "Ver hilo anterior",
+  "b0a00b984b59e761": "Este hilo pasó a una nueva sesión",
+  "7be588c4ebb6dceb": "Abrir nuevo hilo",
   "e24e37b097fc521a": ["Abrir en ", ["editor"]],
   "6e1ce29c65b7790b": [
     [
@@ -4606,6 +4613,7 @@
     ["openCode"],
     ", los cambios se aplican la próxima vez que T3 Code inicia el servidor. En pruebas con Codex, las pausas pasaron de 7–8 segundos a unos 20 ms. Codex necesita compactación remota v2 y aplica los cambios en el siguiente turno."
   ],
+  "e8fb74355aa9b476": "Pasa automáticamente los hilos principales largos a una nueva sesión vinculada en tu próximo mensaje tras superar el umbral de ejecuciones o compactaciones.",
   "5d32a2f2dc3fa825": "Usar valor predeterminado",
   "9166fb07e13f1ba7": "Cuando vuelvas",
   "6df173423afc9e8e": "Antes de que caduque la caché (beta)",

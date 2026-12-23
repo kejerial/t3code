@@ -2418,10 +2418,13 @@
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
   "852caba091be79ab": "Auf einem Mac neue Worktrees aus einem im T3-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "bfe8496c33b2169d": "Komprimierung im Hintergrund",
+  "5dfa78d1f00c1755": "Automatischer Sitzungswechsel",
   "889c35cc22f62748": "MCP-Gateway",
   "4674823505f89562": "Agenten erreichen HTTP-MCP-Server über T3 Code, das sie anmeldet und die Anmeldung aus der Konfiguration des Agenten heraushält. Anderswo angemeldete Server werden hier neu angemeldet. Offene Threads wechseln, sobald ihr Agent neu startet.",
   "6bcab932555ed08c": "Berichte gehen an das T3-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
   "e16a9dad2a2b646f": "Verbinde eine Umgebung, um ihre Betas auszuprobieren.",
+  "ac7a112bd2ab2f81": "Schwellenwert für Durchläufe bis zum Wechsel",
+  "9175ab660c2019e1": "Schwellenwert für Komprimierungen bis zum Wechsel",
   "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "Tab-Reihenfolge",
   "2d1af586539c9b77": "Ausgeblendet",
@@ -3900,6 +3903,10 @@
     ]
   ],
   "62f99ca5873199c0": [["open"], " offen · ", ["linked"], " verknüpft"],
+  "fec9d736afc7b7ba": ["Fortgesetzt aus Teil ", ["part"]],
+  "7bf10e8b1efbb2bd": "Vorherigen Thread anzeigen",
+  "b0a00b984b59e761": "Dieser Thread wurde in eine neue Sitzung überführt",
+  "7be588c4ebb6dceb": "Neuen Thread öffnen",
   "e24e37b097fc521a": ["In ", ["editor"], " öffnen"],
   "6e1ce29c65b7790b": [
     [
@@ -4586,6 +4593,7 @@
     ["openCode"],
     " werden Änderungen beim nächsten Start des Servers durch T3 Code wirksam. In Codex-Tests sanken Pausen von 7–8 Sekunden auf etwa 20 ms. Codex benötigt Remote-Kompaktierung v2 und übernimmt Änderungen im nächsten Zug."
   ],
+  "e8fb74355aa9b476": "Lange übergeordnete Threads bei Ihrer nächsten Nachricht automatisch in eine neue verknüpfte Sitzung überführen, sobald der Schwellenwert für Durchläufe oder Komprimierungen überschritten ist.",
   "5d32a2f2dc3fa825": "Standard verwenden",
   "9166fb07e13f1ba7": "Wenn du zurückkommst",
   "6df173423afc9e8e": "Bevor der Cache abläuft (Beta)",
