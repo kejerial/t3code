@@ -66,12 +66,15 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
       return { context: "", delivered: Effect.void, unsent: Effect.void, inlineHandoffs: [] };
     const budget = typeof input.budget === "number" ? input.budget : yield* input.budget;
     let coverage = pending
-      .map(
-        (handoff) =>
-          `Context handoff (${handoff.strategy === "fork_delta_summary" ? "merge_back / fork_delta_summary" : handoff.strategy}):\n${
-            handoff.history?.coverage ??
-            `From thread ${handoff.threadId}, runs ${handoff.coveredRunOrdinals.from}-${handoff.coveredRunOrdinals.to}. Recover history with t3_thread_read, view=activity, afterPosition=-1; paginate with afterPosition=nextPosition, and use itemId/textOffset for long items.`
-          }`,
+      .map((handoff) =>
+        handoff.strategy === "manual_context" &&
+        handoff.history === undefined &&
+        handoff.summaryText.startsWith("Session rolled over from thread ")
+          ? "Context handoff (session_rollover):"
+          : `Context handoff (${handoff.strategy === "fork_delta_summary" ? "merge_back / fork_delta_summary" : handoff.strategy}):\n${
+              handoff.history?.coverage ??
+              `From thread ${handoff.threadId}, runs ${handoff.coveredRunOrdinals.from}-${handoff.coveredRunOrdinals.to}. Recover history with t3_thread_read, view=activity, afterPosition=-1; paginate with afterPosition=nextPosition, and use itemId/textOffset for long items.`
+            }`,
       )
       .join("\n");
     if (historyCost([], coverage) > Math.min(4_000, budget / 2)) {

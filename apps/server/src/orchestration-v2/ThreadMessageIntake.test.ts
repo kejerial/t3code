@@ -11,15 +11,21 @@ import {
   GuestMessageId,
   GuestShareId,
   MessageId,
+  PositiveInt,
+  ProjectId,
+  ProviderDriverKind,
+  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   ThreadId,
+  TrimmedNonEmptyString,
   type OrchestrationV2Command,
   type OrchestrationV2ServerCommand,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
 import {
   createAttachmentId,
@@ -30,8 +36,10 @@ import * as ServerConfig from "../config.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as DocumentText from "../provider/DocumentText.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as SessionRolloverService from "./SessionRolloverService.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 import * as EventSink from "./EventSink.ts";
-import { OrchestratorDispatchError } from "./Orchestrator.ts";
+import { OrchestratorCommandRejectedError, OrchestratorDispatchError } from "./Orchestrator.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ThreadManagementService from "./ThreadManagementService.ts";
 import * as ThreadMessageIntake from "./ThreadMessageIntake.ts";
@@ -486,4 +494,411 @@ it.effect("replays an accepted queued-run.edit receipt even after its pending up
     ]);
     expect(missing._tag).toBe("AttachmentClaimError");
   }).pipe(Effect.provide(layerIntakeTest)),
+);
+
+const fakeCodexAdapter = {
+  instanceId: ProviderInstanceId.make("codex"),
+  driver: ProviderDriverKind.make("codex"),
+  getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
+  planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
+  openSession: () => Effect.die("No provider process needed for rollover intake tests"),
+} as ProviderAdapter.ProviderAdapter["Service"];
+
+const layerRolloverTest = (
+  settingsOverrides: Parameters<typeof ServerSettings.layerTest>[0] = {
+    sessionRolloverEnabled: true,
+    sessionRolloverRunThreshold: 2,
+    sessionRolloverCompactionThreshold: 2,
+  },
+) =>
+  ServerConfig.layerTest(process.cwd(), {
+    prefix: "t3-rollover-intake-",
+  }).pipe(
+    Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+    Layer.provideMerge(ServerSettings.layerTest(settingsOverrides)),
+  );
+
+function seedEligibleSourceThread(input: {
+  readonly threadId: ThreadId;
+  readonly now: DateTime.Utc;
+  readonly pinnedAt?: DateTime.Utc | null;
+  readonly pinOrderKey?: string | null;
+  readonly worktreePath?: string | null;
+  readonly branch?: string | null;
+}) {
+  return Effect.gen(function* () {
+    const sink = yield* EventSink.EventSinkV2;
+    const thread = makeThread(input.threadId, input.now, {
+      title: "Long session (2024)",
+      branch: input.branch ?? "feat/rollover",
+      worktreePath: input.worktreePath ?? null,
+      ...(input.pinnedAt !== undefined ? { pinnedAt: input.pinnedAt } : {}),
+      ...(input.pinOrderKey !== undefined ? { pinOrderKey: input.pinOrderKey } : {}),
+    });
+    const run1 = makeRun(input.threadId, RunId.make(`${input.threadId}:run-1`), input.now, {
+      ordinal: 1,
+      status: "completed",
+    });
+    const run2 = makeRun(input.threadId, RunId.make(`${input.threadId}:run-2`), input.now, {
+      ordinal: 2,
+      status: "completed",
+    });
+    const msg1 = makeMessage(input.threadId, MessageId.make(`${input.threadId}:msg-1`), input.now, {
+      runId: run1.id,
+      role: "user",
+      text: "Original user goal",
+    });
+    yield* sink.write({
+      events: [
+        threadCreatedEvent(`${input.threadId}:created`, thread, input.now),
+        runEvent(`${input.threadId}:run-1`, "run.created", run1, input.now),
+        runEvent(`${input.threadId}:run-2`, "run.created", run2, input.now),
+        messageUpdatedEvent(`${input.threadId}:msg-1`, msg1, input.now),
+      ],
+    });
+    return { thread, run1, run2 };
+  });
+}
+
+it.effect(
+  "rolls over an eligible thread on user send, moves pin, settles source, and attaches handoff brief",
+  () =>
+    Effect.gen(function* () {
+      const now = yield* DateTime.now;
+      const sourceThreadId = ThreadId.make("thread-rollover-happy");
+      const worktreeDir = NodeFS.mkdtempSync(
+        NodePath.join((yield* ServerConfig.ServerConfig).baseDir, "rollover-wt-"),
+      );
+      const pinnedAt = DateTime.subtract(now, { minutes: 5 });
+
+      const result = yield* Effect.gen(function* () {
+        yield* seedEligibleSourceThread({
+          threadId: sourceThreadId,
+          now,
+          pinnedAt,
+          pinOrderKey: "a0",
+          worktreePath: worktreeDir,
+          branch: "feat/rollover-happy",
+        });
+
+        const dispatchResult = yield* dispatchCommand({
+          type: "message.dispatch",
+          commandId: CommandId.make("rollover-happy-cmd"),
+          threadId: sourceThreadId,
+          messageId: MessageId.make("rollover-happy-msg"),
+          text: "Next task on the new thread",
+          attachments: [],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+          allowRollover: true,
+        });
+
+        const threads = yield* ThreadManagementService.ThreadManagementService;
+        const sourceAfter = yield* threads.getThreadRecords(sourceThreadId, ["runs"]);
+        const targetAfter = yield* threads.getThreadRecords(dispatchResult.rolledOverToThreadId!, [
+          "runs",
+          "messages",
+          "contextHandoffs",
+        ]);
+        return { dispatchResult, sourceAfter, targetAfter };
+      }).pipe(
+        Effect.provide(
+          ProviderReplayHarness.layerWithRegistry(
+            { name: "thread-message-intake-rollover-happy" },
+            ProviderAdapterRegistry.layerFromAdapters([fakeCodexAdapter]),
+            { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false },
+          ),
+        ),
+      );
+
+      const newThreadId = result.dispatchResult.rolledOverToThreadId;
+      expect(newThreadId).toBeDefined();
+      expect(newThreadId).not.toBe(sourceThreadId);
+
+      // Source is linked, unpinned, and settled.
+      expect(result.sourceAfter.thread.rolledOverTo).toEqual({ threadId: newThreadId });
+      expect(result.sourceAfter.thread.pinnedAt).toBeNull();
+      expect(result.sourceAfter.thread.pinOrderKey).toBeNull();
+      expect(result.sourceAfter.thread.settledAt).not.toBeNull();
+
+      // New thread inherits workspace/branch/pin, increments title, and gets brief + first run.
+      expect(result.targetAfter.thread.title).toBe("Long session (2024) (2)");
+      expect(result.targetAfter.thread.titleRenamed).toBe(true);
+      expect(result.targetAfter.thread.worktreePath).toBe(worktreeDir);
+      expect(result.targetAfter.thread.branch).toBe("feat/rollover-happy");
+      expect(result.targetAfter.thread.rolledOverFrom).toEqual({
+        threadId: sourceThreadId,
+        part: 2,
+      });
+      expect(result.targetAfter.thread.pinnedAt).toEqual(pinnedAt);
+      expect(result.targetAfter.thread.pinOrderKey).toBe("a0");
+      expect(result.targetAfter.runs).toHaveLength(1);
+      expect(result.targetAfter.messages.map((m) => m.text)).toEqual([
+        "Next task on the new thread",
+      ]);
+      expect(result.targetAfter.contextHandoffs).toHaveLength(1);
+      const handoff = result.targetAfter.contextHandoffs[0]!;
+      expect(handoff.strategy).toBe("manual_context");
+      expect(handoff.status).toBe("ready");
+      expect(handoff.targetRunId).toBe(result.targetAfter.runs[0]!.id);
+      expect(handoff.history).toBeUndefined();
+      expect(handoff.summaryText).toContain(`Session rolled over from thread ${sourceThreadId}`);
+      expect(handoff.summaryText).toContain("Original user goal");
+    }).pipe(Effect.provide(layerRolloverTest())),
+);
+
+it.effect(
+  "falls back cleanly to old thread with attachment preserved when rollover thread.create is rejected",
+  () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const now = yield* DateTime.now;
+      const sourceThreadId = ThreadId.make("thread-rollover-fallback");
+      const pendingId = ChatAttachmentId.make(createPendingAttachmentId()!);
+      NodeFS.writeFileSync(
+        NodePath.join(config.attachmentsDir, `${pendingId}.png`),
+        new Uint8Array([9, 8, 7]),
+      );
+
+      const baseRuntime = ProviderReplayHarness.layerWithRegistry(
+        { name: "thread-message-intake-rollover-fallback" },
+        ProviderAdapterRegistry.layerFromAdapters([fakeCodexAdapter]),
+        { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false },
+      );
+      const rejectedCreateLayer = Layer.effect(
+        ThreadManagementService.ThreadManagementService,
+        Effect.gen(function* () {
+          const threads = yield* ThreadManagementService.ThreadManagementService;
+          return ThreadManagementService.ThreadManagementService.of({
+            ...threads,
+            dispatch: (command) =>
+              command.type === "thread.create" && command.rollover !== undefined
+                ? Effect.fail(
+                    new OrchestratorCommandRejectedError({
+                      commandId: command.commandId,
+                      commandType: command.type,
+                      cause: "Simulated race rejection",
+                    }),
+                  )
+                : threads.dispatch(command),
+          });
+        }),
+      ).pipe(Layer.provide(baseRuntime));
+
+      const { dispatchResult, sourceAfter } = yield* Effect.gen(function* () {
+        yield* seedEligibleSourceThread({ threadId: sourceThreadId, now });
+        const dispatchResult = yield* dispatchCommand({
+          type: "message.dispatch",
+          commandId: CommandId.make("rollover-fallback-cmd"),
+          threadId: sourceThreadId,
+          messageId: MessageId.make("rollover-fallback-msg"),
+          text: "Fallback message with image",
+          attachments: [
+            {
+              type: "image",
+              id: pendingId,
+              name: "shot.png",
+              mimeType: "image/png",
+              sizeBytes: 3,
+            },
+          ],
+          dispatchMode: { type: "start_immediately" },
+          createdBy: "user",
+          creationSource: "web",
+          allowRollover: true,
+        });
+        const threads = yield* ThreadManagementService.ThreadManagementService;
+        const sourceAfter = yield* threads.getThreadRecords(sourceThreadId, ["messages", "runs"]);
+        return { dispatchResult, sourceAfter };
+      }).pipe(Effect.provide(Layer.merge(baseRuntime, rejectedCreateLayer)));
+
+      expect(dispatchResult.rolledOverToThreadId).toBeUndefined();
+      expect(sourceAfter.thread.rolledOverTo).toBeUndefined();
+      const sentMessage = sourceAfter.messages.find(
+        (message) => message.id === MessageId.make("rollover-fallback-msg"),
+      );
+      expect(sentMessage).toBeDefined();
+      expect(sentMessage!.attachments).toHaveLength(1);
+      const savedPath = resolveAttachmentPath({
+        attachmentsDir: config.attachmentsDir,
+        attachment: sentMessage!.attachments[0]!,
+      });
+      expect(savedPath).not.toBeNull();
+      expect(NodeFS.readFileSync(savedPath!)).toEqual(Buffer.from([9, 8, 7]));
+    }).pipe(Effect.provide(layerRolloverTest())),
+);
+
+it.effect("replays an accepted rollover idempotently without double-sending", () =>
+  Effect.gen(function* () {
+    const now = yield* DateTime.now;
+    const sourceThreadId = ThreadId.make("thread-rollover-replay");
+
+    const { first, second, targetRuns } = yield* Effect.gen(function* () {
+      yield* seedEligibleSourceThread({ threadId: sourceThreadId, now });
+      const cmd: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }> = {
+        type: "message.dispatch",
+        commandId: CommandId.make("rollover-replay-cmd"),
+        threadId: sourceThreadId,
+        messageId: MessageId.make("rollover-replay-msg"),
+        text: "Idempotent send",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+        allowRollover: true,
+      };
+      const first = yield* dispatchCommand(cmd);
+      const second = yield* dispatchCommand(cmd);
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      const targetAfter = yield* threads.getThreadRecords(first.rolledOverToThreadId!, ["runs"]);
+      return { first, second, targetRuns: targetAfter.runs };
+    }).pipe(
+      Effect.provide(
+        ProviderReplayHarness.layerWithRegistry(
+          { name: "thread-message-intake-rollover-replay" },
+          ProviderAdapterRegistry.layerFromAdapters([fakeCodexAdapter]),
+          { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false },
+        ),
+      ),
+    );
+
+    expect(first.rolledOverToThreadId).toBeDefined();
+    expect(second.rolledOverToThreadId).toBe(first.rolledOverToThreadId);
+    expect(second.replayed).toBe(true);
+    expect(targetRuns).toHaveLength(1);
+  }).pipe(Effect.provide(layerRolloverTest())),
+);
+
+it.effect("serializes concurrent sends so only one rollover thread is created", () =>
+  Effect.gen(function* () {
+    const now = yield* DateTime.now;
+    const sourceThreadId = ThreadId.make("thread-rollover-concurrent");
+
+    const { results, sourceAfter } = yield* Effect.gen(function* () {
+      yield* seedEligibleSourceThread({ threadId: sourceThreadId, now });
+      const sendOne = dispatchCommand({
+        type: "message.dispatch",
+        commandId: CommandId.make("rollover-concurrent-1"),
+        threadId: sourceThreadId,
+        messageId: MessageId.make("rollover-concurrent-msg-1"),
+        text: "First concurrent message",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+        allowRollover: true,
+      });
+      const sendTwo = dispatchCommand({
+        type: "message.dispatch",
+        commandId: CommandId.make("rollover-concurrent-2"),
+        threadId: sourceThreadId,
+        messageId: MessageId.make("rollover-concurrent-msg-2"),
+        text: "Second concurrent message",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+        allowRollover: true,
+      });
+      const results = yield* Effect.all([sendOne, sendTwo], { concurrency: "unbounded" });
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      const sourceAfter = yield* threads.getThreadRecords(sourceThreadId, ["runs"]);
+      return { results, sourceAfter };
+    }).pipe(
+      Effect.provide(
+        ProviderReplayHarness.layerWithRegistry(
+          { name: "thread-message-intake-rollover-concurrent" },
+          ProviderAdapterRegistry.layerFromAdapters([fakeCodexAdapter]),
+          { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false },
+        ),
+      ),
+    );
+
+    const rolledOverIds = results
+      .map((result) => result.rolledOverToThreadId)
+      .filter((id): id is ThreadId => id !== undefined);
+    expect(rolledOverIds).toHaveLength(2);
+    expect(new Set(rolledOverIds).size).toBe(1);
+    expect(sourceAfter.thread.rolledOverTo).toEqual({ threadId: rolledOverIds[0] });
+    expect(sourceAfter.thread.settledOverride).toBe("settled");
+  }).pipe(Effect.provide(layerRolloverTest())),
+);
+
+it.effect("does not poison retries when a previous rollover create left a rejected receipt", () =>
+  Effect.gen(function* () {
+    const now = yield* DateTime.now;
+    const sourceThreadId = ThreadId.make("thread-rollover-rejected-receipt");
+    const cmdId = CommandId.make("rollover-rejected-retry-cmd");
+    const { rolloverCommandId, newThreadId } = SessionRolloverService.deriveRolloverIds(
+      sourceThreadId,
+      cmdId,
+    );
+
+    const { retryResult, sourceAfter, targetExists } = yield* Effect.gen(function* () {
+      yield* seedEligibleSourceThread({ threadId: sourceThreadId, now });
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      // Record a real rejected receipt on rolloverCommandId by passing a mismatched expectedLatestRunId.
+      const rejected = yield* threads
+        .dispatch({
+          type: "thread.create",
+          commandId: rolloverCommandId,
+          threadId: newThreadId,
+          projectId: ProjectId.make("project-1"),
+          title: "Long thread (2)",
+          modelSelection: {
+            instanceId: ProviderInstanceId.make("codex"),
+            model: "gpt-5.4",
+          },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+          branch: "feat/rollover",
+          worktreePath: "/tmp/rollover-wt",
+          createdBy: "user",
+          creationSource: "web",
+          rollover: {
+            sourceThreadId,
+            expectedLatestRunId: RunId.make("run-mismatch"),
+            part: PositiveInt.make(2),
+            brief: TrimmedNonEmptyString.make("brief"),
+          },
+        })
+        .pipe(Effect.result);
+      expect(rejected._tag).toBe("Failure");
+
+      // Retrying the original message commandId must fall back to the source thread without settling it.
+      const retryResult = yield* dispatchCommand({
+        type: "message.dispatch",
+        commandId: cmdId,
+        threadId: sourceThreadId,
+        messageId: MessageId.make("rollover-rejected-retry-msg"),
+        text: "Retry after rejected rollover",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+        allowRollover: true,
+      });
+      const sourceAfter = yield* threads.getThreadRecords(sourceThreadId, ["messages"]);
+      const targetExists = (yield* threads.getThreadShell(newThreadId)) !== null;
+      return { retryResult, sourceAfter, targetExists };
+    }).pipe(
+      Effect.provide(
+        ProviderReplayHarness.layerWithRegistry(
+          { name: "thread-message-intake-rollover-rejected-receipt" },
+          ProviderAdapterRegistry.layerFromAdapters([fakeCodexAdapter]),
+          { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false },
+        ),
+      ),
+    );
+
+    expect(retryResult.rolledOverToThreadId).toBeUndefined();
+    expect(targetExists).toBe(false);
+    expect(sourceAfter.thread.settledAt).toBeNull();
+    expect(
+      sourceAfter.messages.some(
+        (message) => message.id === MessageId.make("rollover-rejected-retry-msg"),
+      ),
+    ).toBe(true);
+  }).pipe(Effect.provide(layerRolloverTest())),
 );

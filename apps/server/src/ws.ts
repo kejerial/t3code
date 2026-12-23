@@ -3162,7 +3162,7 @@ export const layerOrchestrationDispatchWsRpc = (options: {
   OrchestrationDispatchWsRpcGroup.toLayer(
     Effect.gen(function* () {
       const { currentSession, clientAnalyticsProps: originProps } = options;
-      const intakeContext = yield* Effect.context<
+      const baseIntakeContext = yield* Effect.context<
         | ThreadManagementService.ThreadManagementService
         | ThreadLaunchService.ThreadLaunchService
         | FileSystem.FileSystem
@@ -3170,6 +3170,16 @@ export const layerOrchestrationDispatchWsRpc = (options: {
         | ServerSettings.ServerSettingsService
         | DocumentText.DocumentText
       >();
+      const optionalScheduledTasks = yield* Effect.serviceOption(
+        ScheduledTasks.ScheduledTaskService,
+      );
+      const intakeContext = Option.isSome(optionalScheduledTasks)
+        ? Context.add(
+            baseIntakeContext,
+            ScheduledTasks.ScheduledTaskService,
+            optionalScheduledTasks.value,
+          )
+        : baseIntakeContext;
       const threadLaunch = yield* ThreadLaunchService.ThreadLaunchService;
       const startup = yield* ServerRuntimeStartup.ServerRuntimeStartup;
       const analytics = yield* AnalyticsService.AnalyticsService;
@@ -3238,7 +3248,12 @@ export const layerOrchestrationDispatchWsRpc = (options: {
                   Effect.tap((result) =>
                     result.replayed ? Effect.void : recordClientCommandAnalytics(command),
                   ),
-                  Effect.map((result) => ({ sequence: result.sequence })),
+                  Effect.map((result) => ({
+                    sequence: result.sequence,
+                    ...(result.rolledOverToThreadId === undefined
+                      ? {}
+                      : { rolledOverToThreadId: result.rolledOverToThreadId }),
+                  })),
                   Effect.mapError((cause) => {
                     if (cause._tag === "EnvironmentAuthorizationError") return cause;
                     const detail = userFacingDispatchErrorMessage(cause);

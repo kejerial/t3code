@@ -88,6 +88,7 @@ import {
   OrchestrationV2RunAttemptJson as OrchestrationV2RunAttemptJsonSchema,
   OrchestrationV2RunJson as OrchestrationV2RunJsonSchema,
   OrchestrationV2RuntimeRequestJson as OrchestrationV2RuntimeRequestJsonSchema,
+  PositiveInt,
   OrchestrationV2SubagentJson as OrchestrationV2SubagentJsonSchema,
   OrchestrationV2TurnItemJson as OrchestrationV2TurnItemJsonSchema,
   ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
@@ -761,6 +762,8 @@ export type ActiveThreadListEntry = Pick<
   | "delegatedFrom"
   | "launchedByThreadId"
   | "orchestratedByThreadId"
+  | "rolledOverFrom"
+  | "rolledOverTo"
   | "settledOverride"
   | "settledAt"
   | "snoozedUntil"
@@ -2493,6 +2496,12 @@ export function threadShellFromProjection(
       ? {}
       : { workflowRun: projection.thread.workflowRun }),
     ...(projection.thread.handoff === undefined ? {} : { handoff: projection.thread.handoff }),
+    ...(projection.thread.rolledOverFrom === undefined
+      ? {}
+      : { rolledOverFrom: projection.thread.rolledOverFrom }),
+    ...(projection.thread.rolledOverTo === undefined
+      ? {}
+      : { rolledOverTo: projection.thread.rolledOverTo }),
     latestRunId: latestRun?.id ?? null,
     latestRunRequestedAt: latestRun?.requestedAt ?? null,
     latestRunStartedAt: latestRun?.startedAt ?? null,
@@ -2837,6 +2846,12 @@ function shellFromState(input: {
       ? {}
       : { workflowRun: input.state.thread.workflowRun }),
     ...(input.state.thread.handoff === undefined ? {} : { handoff: input.state.thread.handoff }),
+    ...(input.state.thread.rolledOverFrom === undefined
+      ? {}
+      : { rolledOverFrom: input.state.thread.rolledOverFrom }),
+    ...(input.state.thread.rolledOverTo === undefined
+      ? {}
+      : { rolledOverTo: input.state.thread.rolledOverTo }),
     latestRunId: input.state.latestRunId,
     latestRunRequestedAt: input.state.latestRunRequestedAt,
     latestRunStartedAt: input.state.latestRunStartedAt,
@@ -13960,6 +13975,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         readonly delegated_from_title: string | null;
         readonly launched_by_thread_id: string | null;
         readonly orchestrated_by_thread_id: string | null;
+        readonly rolled_over_from_thread_id: string | null;
+        readonly rolled_over_from_part: number | null;
+        readonly rolled_over_to_thread_id: string | null;
         readonly settled_override: string | null;
         readonly settled_at: string | null;
         readonly snoozed_until: string | null;
@@ -13981,6 +13999,9 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           json_extract(t.payload_json, '$.delegatedFrom.title') AS delegated_from_title,
           json_extract(t.payload_json, '$.launchedByThreadId') AS launched_by_thread_id,
           json_extract(t.payload_json, '$.orchestratedByThreadId') AS orchestrated_by_thread_id,
+          json_extract(t.payload_json, '$.rolledOverFrom.threadId') AS rolled_over_from_thread_id,
+          json_extract(t.payload_json, '$.rolledOverFrom.part') AS rolled_over_from_part,
+          json_extract(t.payload_json, '$.rolledOverTo.threadId') AS rolled_over_to_thread_id,
           json_extract(t.payload_json, '$.settledOverride') AS settled_override,
           json_extract(t.payload_json, '$.settledAt') AS settled_at,
           json_extract(t.payload_json, '$.snoozedUntil') AS snoozed_until
@@ -14014,6 +14035,20 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         ...(row.orchestrated_by_thread_id === null
           ? {}
           : { orchestratedByThreadId: ThreadId.make(row.orchestrated_by_thread_id) }),
+        ...(row.rolled_over_from_thread_id === null ||
+        row.rolled_over_from_part === null ||
+        !Number.isInteger(row.rolled_over_from_part) ||
+        row.rolled_over_from_part < 1
+          ? {}
+          : {
+              rolledOverFrom: {
+                threadId: ThreadId.make(row.rolled_over_from_thread_id),
+                part: PositiveInt.make(row.rolled_over_from_part),
+              },
+            }),
+        ...(row.rolled_over_to_thread_id === null
+          ? {}
+          : { rolledOverTo: { threadId: ThreadId.make(row.rolled_over_to_thread_id) } }),
         settledOverride:
           row.settled_override === "settled" || row.settled_override === "active"
             ? row.settled_override

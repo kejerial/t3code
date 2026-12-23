@@ -217,6 +217,8 @@ export interface EnvironmentThreadShell {
   readonly launchedByThreadId: ThreadId | null;
   /** A move to a linked environment: waiting, under way, done, or failed. */
   readonly handoff: NonNullable<OrchestrationV2ThreadShell["handoff"]> | null;
+  readonly rolledOverFrom?: OrchestrationV2ThreadShell["rolledOverFrom"];
+  readonly rolledOverTo?: OrchestrationV2ThreadShell["rolledOverTo"];
   /** The workflow run this thread is an agent step of, if it is one. */
   readonly workflowRun: OrchestrationV2ThreadShell["workflowRun"] | null;
   readonly activeProviderThreadId: OrchestrationV2ThreadShell["activeProviderThreadId"];
@@ -405,6 +407,8 @@ export function presentThreadShell(
     creationSource: thread.creationSource,
     launchedByThreadId: thread.launchedByThreadId ?? null,
     handoff: thread.handoff ?? null,
+    ...(thread.rolledOverFrom === undefined ? {} : { rolledOverFrom: thread.rolledOverFrom }),
+    ...(thread.rolledOverTo === undefined ? {} : { rolledOverTo: thread.rolledOverTo }),
     workflowRun: thread.workflowRun ?? null,
     activeProviderThreadId: thread.activeProviderThreadId,
     latestRun,

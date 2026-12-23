@@ -630,6 +630,19 @@ export const OrchestrationV2AppThread = Schema.Struct({
   kind: Schema.optional(OrchestrationV2ThreadKind),
   workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
   handoff: Schema.optional(OrchestrationV2ThreadHandoff),
+  /** Predecessor thread when this thread was created by automatic session rollover. */
+  rolledOverFrom: Schema.optional(
+    Schema.Struct({
+      threadId: ThreadId,
+      part: PositiveInt,
+    }),
+  ),
+  /** Successor thread created when this thread automatically rolled over. */
+  rolledOverTo: Schema.optional(
+    Schema.Struct({
+      threadId: ThreadId,
+    }),
+  ),
   /** Local branches from a previous move. The original child threads stay on the source. */
   movedSubagentBranches: Schema.optional(Schema.Array(GitRefName)),
   lineage: OrchestrationV2AppThreadLineage,
@@ -2760,6 +2773,8 @@ export const OrchestrationV2ThreadShell = Schema.Struct({
   kind: Schema.optional(OrchestrationV2ThreadKind),
   workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
   handoff: Schema.optional(OrchestrationV2ThreadHandoff),
+  rolledOverFrom: OrchestrationV2AppThread.fields.rolledOverFrom,
+  rolledOverTo: OrchestrationV2AppThread.fields.rolledOverTo,
   latestRunId: Schema.NullOr(RunId),
   latestRunRequestedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
   latestRunStartedAt: Schema.optional(Schema.NullOr(Schema.DateTimeUtc)),
@@ -2865,6 +2880,8 @@ export const OrchestrationV2ThreadShellPatch = Schema.Struct({
   kind: OrchestrationV2ThreadShell.fields.kind,
   workflowRun: OrchestrationV2ThreadShell.fields.workflowRun,
   handoff: OrchestrationV2ThreadShell.fields.handoff,
+  rolledOverFrom: OrchestrationV2ThreadShell.fields.rolledOverFrom,
+  rolledOverTo: OrchestrationV2ThreadShell.fields.rolledOverTo,
   latestRunId: Schema.optionalKey(OrchestrationV2ThreadShell.fields.latestRunId),
   latestRunRequestedAt: OrchestrationV2ThreadShell.fields.latestRunRequestedAt,
   latestRunStartedAt: OrchestrationV2ThreadShell.fields.latestRunStartedAt,
@@ -3605,6 +3622,15 @@ export const OrchestrationV2Command = Schema.Union([
     launchedByThreadId: Schema.optional(ThreadId),
     /** Only the server sets this, for a thread that is a workflow run's agent step. */
     workflowRun: Schema.optional(OrchestrationV2WorkflowOrigin),
+    /** Only the server sets this, when rolling a long thread over into a fresh thread. */
+    rollover: Schema.optional(
+      Schema.Struct({
+        sourceThreadId: ThreadId,
+        expectedLatestRunId: Schema.NullOr(RunId),
+        part: PositiveInt,
+        brief: TrimmedNonEmptyString,
+      }),
+    ),
     importedNativeThread: Schema.optional(
       Schema.Struct({
         ref: Schema.Struct({
@@ -3931,6 +3957,8 @@ export const OrchestrationV2Command = Schema.Union([
     usageLimitRecoveryRequestId: Schema.optional(CommandId),
     deliveryIntent: Schema.optional(Schema.Literals(["auto", "steer", "restart"])),
     explicitQueue: Schema.optional(Schema.Literal(true)),
+    /** Client opt-in: this send can roll a long idle thread over into a fresh thread. */
+    allowRollover: Schema.optional(Schema.Literal(true)),
     delegatedCompletion: Schema.optional(
       Schema.Struct({
         parentRunId: RunId,
@@ -4597,6 +4625,8 @@ export type OrchestrationV2ThreadLaunchResult = typeof OrchestrationV2ThreadLaun
 
 export const OrchestrationV2DispatchCommandResult = Schema.Struct({
   sequence: NonNegativeInt,
+  /** Set when `message.dispatch` rolled over into a newly created thread. */
+  rolledOverToThreadId: Schema.optionalKey(ThreadId),
 });
 export type OrchestrationV2DispatchCommandResult = typeof OrchestrationV2DispatchCommandResult.Type;
 

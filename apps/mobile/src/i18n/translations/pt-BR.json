@@ -2456,10 +2456,13 @@
   "eaa192350a5a77de": "Checkout rápido de worktree",
   "852caba091be79ab": "No Mac, clona novos worktrees a partir de um checkout em cache na pasta T3 home em vez de gravar cada arquivo. Usa o checkout normal do Git quando não consegue. Desativar exclui o cache.",
   "bfe8496c33b2169d": "Compactação em segundo plano",
+  "5dfa78d1f00c1755": "Virada automática de sessão",
   "889c35cc22f62748": "Gateway MCP",
   "4674823505f89562": "Os agentes acessam servidores MCP HTTP pelo T3 Code, que faz o login neles e mantém o login fora da configuração do agente. Servidores conectados em outro lugar fazem login de novo aqui. Threads abertas mudam quando o agente reinicia.",
   "6bcab932555ed08c": "Os relatórios vão para a equipe do T3. Um relatório que você pede é mostrado primeiro para você em um cartão, com um resumo dos turnos recentes. Ative \"Incluir a conversa\" nele para adicionar as mensagens dos turnos de que o relatório trata.",
   "e16a9dad2a2b646f": "Conecte um ambiente para experimentar os betas dele.",
+  "ac7a112bd2ab2f81": "Limite de execuções para virada",
+  "9175ab660c2019e1": "Limite de compactações para virada",
   "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "Ordem das abas",
   "2d1af586539c9b77": "Oculta",
@@ -3920,6 +3923,10 @@
     ]
   ],
   "62f99ca5873199c0": [["open"], " abertos · ", ["linked"], " vinculados"],
+  "fec9d736afc7b7ba": ["Continuação da Parte ", ["part"]],
+  "7bf10e8b1efbb2bd": "Ver thread anterior",
+  "b0a00b984b59e761": "Esta thread virou para uma nova sessão",
+  "7be588c4ebb6dceb": "Abrir nova thread",
   "e24e37b097fc521a": ["Abrir no ", ["editor"]],
   "6e1ce29c65b7790b": [
     [
@@ -4600,6 +4607,7 @@
     ["openCode"],
     ", as alterações entram em vigor na próxima vez que o T3 Code iniciar o servidor. Nos testes com o Codex, as pausas caíram de 7–8 segundos para cerca de 20 ms. O Codex requer compactação remota v2 e aplica as alterações no próximo turno."
   ],
+  "e8fb74355aa9b476": "Passa automaticamente threads principais longas para uma nova sessão vinculada na sua próxima mensagem após atingir o limite de execuções ou compactações.",
   "5d32a2f2dc3fa825": "Usar padrão",
   "9166fb07e13f1ba7": "Quando você voltar",
   "6df173423afc9e8e": "Antes de o cache expirar (beta)",

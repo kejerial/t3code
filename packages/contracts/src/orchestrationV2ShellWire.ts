@@ -78,6 +78,8 @@ export const THREAD_SHELL_WIRE_POLICY = {
   kind: "keep",
   workflowRun: "keep",
   handoff: "keep",
+  rolledOverFrom: "keep",
+  rolledOverTo: "keep",
   latestRunId: "null",
   latestRunRequestedAt: "null",
   latestRunStartedAt: "null",

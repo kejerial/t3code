@@ -2461,10 +2461,13 @@
   "eaa192350a5a77de": "Checkout rapide des worktrees",
   "852caba091be79ab": "Sur Mac, clone les nouveaux worktrees depuis une copie en cache dans le dossier T3 home au lieu d’écrire chaque fichier. Utilise le checkout Git normal quand ce n’est pas possible. La désactivation supprime le cache.",
   "bfe8496c33b2169d": "Compactage en arrière-plan",
+  "5dfa78d1f00c1755": "Renouvellement automatique de session",
   "889c35cc22f62748": "Passerelle MCP",
   "4674823505f89562": "Les agents accèdent aux serveurs MCP HTTP via T3 Code, qui s'y connecte et garde la connexion hors de la configuration de l'agent. Les serveurs connectés ailleurs se reconnectent ici. Les fils ouverts basculent au redémarrage de leur agent.",
   "6bcab932555ed08c": "Les rapports sont envoyés à l'équipe T3. Un rapport demandé vous est d'abord présenté dans une carte, avec un résumé des derniers tours. Activez « Inclure la conversation » dans cette carte pour ajouter les messages des tours concernés par le rapport.",
   "e16a9dad2a2b646f": "Connectez un environnement pour essayer ses bêtas.",
+  "ac7a112bd2ab2f81": "Seuil d’exécutions avant renouvellement",
+  "9175ab660c2019e1": "Seuil de compactages avant renouvellement",
   "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "Ordre des onglets",
   "2d1af586539c9b77": "Masqué",
@@ -3939,6 +3942,10 @@
     ]
   ],
   "62f99ca5873199c0": [["open"], " ouvertes · ", ["linked"], " associées"],
+  "fec9d736afc7b7ba": ["Suite de la partie ", ["part"]],
+  "7bf10e8b1efbb2bd": "Voir le fil précédent",
+  "b0a00b984b59e761": "Ce fil a basculé vers une nouvelle session",
+  "7be588c4ebb6dceb": "Ouvrir le nouveau fil",
   "e24e37b097fc521a": ["Ouvrir dans ", ["editor"]],
   "6e1ce29c65b7790b": [
     [
@@ -4627,6 +4634,7 @@
     ["openCode"],
     ", les changements prennent effet au prochain démarrage du serveur par T3 Code. Lors des tests avec Codex, les pauses sont passées de 7 à 8 secondes à environ 20 ms. Codex nécessite la compaction à distance v2 et applique les changements au tour suivant."
   ],
+  "e8fb74355aa9b476": "Bascule automatiquement les longs fils de premier niveau vers une nouvelle session liée lors de votre prochain message après dépassement du seuil d’exécutions ou de compactages.",
   "5d32a2f2dc3fa825": "Utiliser la valeur par défaut",
   "9166fb07e13f1ba7": "À votre retour",
   "6df173423afc9e8e": "Avant l’expiration du cache (bêta)",

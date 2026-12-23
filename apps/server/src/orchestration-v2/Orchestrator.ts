@@ -79,6 +79,7 @@ import {
   repositoryRewindCheckpoint,
   parseGoalCommand,
   orchestrationV2RunWorkStartedAt,
+  PositiveInt,
   ProviderInstanceId,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   ProviderInteractionMode,
@@ -127,6 +128,7 @@ import {
 import { voiceMessageDuration } from "@t3tools/shared/speech";
 import {
   backgroundWorkHoldsCompletion,
+  isPullRequestWatchTask,
   backgroundWorkNeedsUserAction,
   derivePendingBackgroundWork,
   hasPendingBackgroundSubagent,
@@ -504,6 +506,8 @@ export interface OrchestratorV2DispatchResult {
   readonly storedEvents: ReadonlyArray<OrchestrationV2StoredEvent>;
   /** The command id was already accepted; analytics skip it. */
   readonly replayed?: true;
+  /** Set when `message.dispatch` rolled over into a newly created thread. */
+  readonly rolledOverToThreadId?: ThreadId;
 }
 
 export interface OrchestratorV2Shape {
@@ -4902,6 +4906,153 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
 
     const now = yield* DateTime.now;
     const emitEvent = emit(events, command);
+    if (command.rollover !== undefined) {
+      const { sourceThreadId, expectedLatestRunId, part, brief } = command.rollover;
+      const sourceExists = yield* findThread(sourceThreadId);
+      if (sourceExists === null) {
+        return yield* new OrchestratorCommandRejectedError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: `Rollover source thread ${sourceThreadId} was not found.`,
+        });
+      }
+      const sourceProjection = yield* projectionStore
+        .getThreadRecords(sourceThreadId, [
+          "runs",
+          "runtimeRequests",
+          "subagents",
+          "turnItems",
+          "providerThreads",
+        ])
+        .pipe(
+          Effect.mapError(
+            (cause) => new OrchestratorProjectionError({ threadId: sourceThreadId, cause }),
+          ),
+        );
+      const source = sourceProjection.thread;
+      const latestSourceRun = sourceProjection.runs.reduce<OrchestrationV2Run | undefined>(
+        (latest, run) => (latest === undefined || run.ordinal > latest.ordinal ? run : latest),
+        undefined,
+      );
+      const pendingBackgroundTasks = derivePendingBackgroundWork({
+        latestRun: latestSourceRun,
+        runs: sourceProjection.runs,
+        providerThreads: sourceProjection.providerThreads,
+        turnItems: sourceProjection.turnItems,
+        activeProviderThreadId: source.activeProviderThreadId,
+        pullRequests: source.pullRequests,
+      });
+      const rejectionReason =
+        source.deletedAt !== null
+          ? "Rollover source thread is deleted."
+          : source.archivedAt !== null
+            ? "Rollover source thread is archived."
+            : source.settledAt !== null || source.settledOverride === "settled"
+              ? "Rollover source thread is already settled."
+              : source.rolledOverTo !== undefined
+                ? "Rollover source thread has already rolled over."
+                : sourceProjection.runs.some(
+                      (run) =>
+                        isLiveRun(run) || run.status === "waiting" || run.status === "queued",
+                    )
+                  ? "Rollover source thread has an active or queued run."
+                  : sourceProjection.runtimeRequests.some((req) => req.status === "pending")
+                    ? "Rollover source thread has a pending runtime request."
+                    : (source.guestShare?.messages.some((msg) => msg.status === "pending") ?? false)
+                      ? "Rollover source thread has a pending guest message."
+                      : sourceProjection.subagents.some((subagent) =>
+                            isOrchestrationV2WorkActive(subagent.status),
+                          )
+                        ? "Rollover source thread has active subagents."
+                        : backgroundWorkHoldsCompletion(pendingBackgroundTasks) ||
+                            pendingBackgroundTasks.some(isPullRequestWatchTask)
+                          ? "Rollover source thread has active background work."
+                          : (latestSourceRun?.id ?? null) !== expectedLatestRunId
+                            ? "Rollover source thread advanced before rollover committed."
+                            : null;
+      if (rejectionReason !== null) {
+        return yield* new OrchestratorCommandRejectedError({
+          commandId: command.commandId,
+          commandType: command.type,
+          cause: rejectionReason,
+        });
+      }
+      const thread: OrchestrationV2AppThread = {
+        createdBy: command.createdBy,
+        creationSource: command.creationSource,
+        id: command.threadId,
+        projectId: command.projectId,
+        title: command.title,
+        titleRenamed: true,
+        providerInstanceId: command.modelSelection.instanceId,
+        modelSelection: command.modelSelection,
+        runtimeMode: source.runtimeMode,
+        interactionMode: source.interactionMode,
+        branch: source.branch,
+        worktreePath: source.worktreePath,
+        ...(source.toolOverrides === undefined ? {} : { toolOverrides: source.toolOverrides }),
+        ...(source.group === undefined ? {} : { group: source.group }),
+        ...(source.tags === undefined ? {} : { tags: source.tags }),
+        activeProviderThreadId: null,
+        pullRequests:
+          source.pullRequests?.map(
+            ({ watch: _watch, endedWatch: _endedWatch, reviewTarget: _reviewTarget, ...link }) =>
+              link,
+          ) ?? [],
+        ...(source.issues === undefined ? {} : { issues: source.issues }),
+        rolledOverFrom: { threadId: sourceThreadId, part },
+        lineage: {
+          parentThreadId: null,
+          relationshipToParent: null,
+          rootThreadId: command.threadId,
+        },
+        forkedFrom: null,
+        createdAt: now,
+        updatedAt: now,
+        archivedAt: null,
+        settledOverride: null,
+        settledAt: null,
+        snoozedUntil: null,
+        snoozedAt: null,
+        ...(source.pinnedAt != null
+          ? {
+              pinnedAt: source.pinnedAt,
+              ...(source.pinOrderKey === undefined ? {} : { pinOrderKey: source.pinOrderKey }),
+            }
+          : {}),
+        lastVisitedAt: null,
+        deletedAt: null,
+      };
+      yield* emitEvent({
+        type: "thread.created",
+        threadId: command.threadId,
+        providerInstanceId: command.modelSelection.instanceId,
+        occurredAt: now,
+        payload: thread,
+      });
+      yield* emitEvent({
+        type: "thread.metadata-updated",
+        threadId: sourceThreadId,
+        providerInstanceId: source.providerInstanceId,
+        occurredAt: now,
+        payload: {
+          ...source,
+          rolledOverTo: { threadId: command.threadId },
+          pinnedAt: null,
+          pinOrderKey: null,
+          settledOverride: "settled",
+          settledAt: now,
+          unsettledAt: null,
+          updatedAt: now,
+        },
+      });
+      return {
+        brief,
+        sourceRunCount: Math.max(1, sourceProjection.runs.length),
+        fromProviderInstanceId: source.providerInstanceId,
+      };
+    }
+
     // Clients hide groups while the setting is off. A thread one still asks to group starts ungrouped.
     const group =
       command.group !== undefined &&
@@ -8608,6 +8759,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }>,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
     effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+    rolloverContext?: {
+      readonly brief: string;
+      readonly sourceRunCount: number;
+      readonly fromProviderInstanceId: ProviderInstanceId;
+    },
   ) {
     yield* ensureWithinTurnInputLimit(command, command.text);
     const keepRunIds = [
@@ -10176,6 +10332,34 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             })
             .pipe(mapDispatchError(command))
         : null;
+      const rolloverHandoff: OrchestrationV2ContextHandoff | null =
+        rolloverContext === undefined
+          ? null
+          : {
+              id: yield* idAllocator.allocate
+                .contextHandoff({
+                  threadId: command.threadId,
+                  fromProviderInstanceId: rolloverContext.fromProviderInstanceId,
+                  toProviderInstanceId: modelSelection.instanceId,
+                })
+                .pipe(mapDispatchError(command)),
+              threadId: command.threadId,
+              targetRunId: runId,
+              fromProviderThreadIds: [],
+              toProviderThreadId: providerThreadId,
+              coveredRunOrdinals: {
+                from: PositiveInt.make(1),
+                to: PositiveInt.make(Math.max(1, rolloverContext.sourceRunCount)),
+              },
+              strategy: "manual_context",
+              status: "ready",
+              summaryMessageId: null,
+              summaryText: rolloverContext.brief,
+              createdByProviderInstanceId: null,
+              createdAt: now,
+              updatedAt: now,
+            };
+      const initialHandoff = rolloverHandoff ?? legacyImportHandoff;
       const providerThread: OrchestrationV2ProviderThread =
         reusableProviderThread === undefined
           ? {
@@ -10190,7 +10374,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               status: "not_loaded",
               firstRunOrdinal: ordinal,
               lastRunOrdinal: ordinal,
-              handoffIds: legacyImportHandoff === null ? [] : [legacyImportHandoff.id],
+              handoffIds: initialHandoff === null ? [] : [initialHandoff.id],
               forkedFrom: null,
               createdAt: now,
               updatedAt: now,
@@ -10201,7 +10385,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               lastRunOrdinal: ordinal,
               handoffIds: appendContextHandoffId(
                 reusableProviderThread.handoffIds,
-                legacyImportHandoff?.id ?? null,
+                initialHandoff?.id ?? null,
               ),
               updatedAt: now,
             };
@@ -10241,7 +10425,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         startedAt: null,
         completedAt: null,
         checkpointId: null,
-        contextHandoffId: legacyImportHandoff?.id ?? null,
+        contextHandoffId: initialHandoff?.id ?? null,
         ...(command.sourcePlanRef === undefined ? {} : { sourcePlanRef: command.sourcePlanRef }),
         ...(command.restartContinuationOfRunId === undefined
           ? {}
@@ -10379,14 +10563,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         occurredAt: now,
         payload: providerThread,
       });
-      if (legacyImportHandoff !== null) {
+      if (initialHandoff !== null) {
         yield* emitEvent({
           type: "context-handoff.updated",
           threadId: command.threadId,
           runId,
           providerInstanceId: modelSelection.instanceId,
           occurredAt: now,
-          payload: legacyImportHandoff,
+          payload: initialHandoff,
         });
       }
       yield* emitEvent({
@@ -18699,13 +18883,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     let updateDelegatedCompletionOnlyRunId: RunId | undefined;
     switch (command.type) {
       case "thread.create": {
-        yield* dispatchThreadCreate(command, events);
+        const rolloverContext = yield* dispatchThreadCreate(command, events);
         const initialMessage = threadCreateInitialMessage(command);
         if (initialMessage !== undefined) {
           cancelUnsettledEffects = yield* dispatchMessage(
             withoutGuestAttribution(initialMessage),
             events,
             effects,
+            rolloverContext,
           );
         }
         break;
@@ -19896,6 +20081,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ),
         dispatch,
       );
+    }
+    if (
+      command.type === "thread.create" &&
+      command.rollover !== undefined &&
+      command.rollover.sourceThreadId !== command.threadId
+    ) {
+      return yield* threadDispatch.withLock(command.rollover.sourceThreadId, dispatch);
     }
     // A fork holds its source's lock, so a source deletion and its fork never interleave. A
     // parent's lock comes before its side chats' locks. A side chat fork from a side chat or a

@@ -1,6 +1,10 @@
 import { installPermissionUpdateNotice } from "./features/connection/permissionUpdateNotice";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
-import { installThreadOutboxDelivery } from "./state/threadOutboxDelivery";
+import {
+  installThreadOutboxDelivery,
+  resolveRolledOverThreadTarget,
+} from "./state/threadOutboxDelivery";
+import { StackActions } from "@react-navigation/native";
 import * as Linking from "expo-linking";
 import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
@@ -288,7 +292,28 @@ const appServiceDisposers = [
   installAgentThreadRowLayout(),
   installSubscriptionUsageRefresh(),
   installPermissionUpdateNotice(),
-  installThreadOutboxDelivery(),
+  installThreadOutboxDelivery({
+    onRolledOver: (sourceThreadRef, rolledOverToThreadId) => {
+      if (!rootNavigationRef.isReady()) return;
+      const route = rootNavigationRef.getCurrentRoute();
+      if (route?.name !== "Thread") return;
+      const params = route.params as { environmentId?: unknown; threadId?: unknown } | undefined;
+      const currentThreadRef =
+        typeof params?.environmentId === "string" && typeof params?.threadId === "string"
+          ? {
+              environmentId: params.environmentId as typeof sourceThreadRef.environmentId,
+              threadId: params.threadId as typeof sourceThreadRef.threadId,
+            }
+          : null;
+      const target = resolveRolledOverThreadTarget({
+        currentThreadRef,
+        sourceThreadRef,
+        rolledOverToThreadId,
+      });
+      if (target === null) return;
+      rootNavigationRef.dispatch(StackActions.replace("Thread", target));
+    },
+  }),
   installIdleThreadPages(),
   installComposerAttachmentUploads(),
   startIncomingShareInbox(),

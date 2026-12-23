@@ -2430,10 +2430,13 @@
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
   "852caba091be79ab": "På en Mac klonas nya worktrees från en utcheckning som cachas i T3-hemmappen i stället för att varje fil skrivs. Använder Gits vanliga utcheckning när det inte går. Om du stänger av det tas cachen bort.",
   "bfe8496c33b2169d": "Komprimering i bakgrunden",
+  "5dfa78d1f00c1755": "Automatiskt sessionsbyte",
   "889c35cc22f62748": "MCP-gateway",
   "4674823505f89562": "Agenter når HTTP MCP-servrar via T3 Code, som loggar in på dem och håller inloggningen borta från agentens konfiguration. Servrar som är inloggade någon annanstans loggar in här igen. Öppna trådar byter när deras agent startar om.",
   "6bcab932555ed08c": "Rapporter skickas till T3-teamet. En rapport du ber om visas för dig först i ett kort med en översikt över de senaste omgångarna. Slå på Ta med konversationen där för att lägga till meddelandena från de omgångar rapporten gäller.",
   "e16a9dad2a2b646f": "Anslut en miljö för att prova dess betafunktioner.",
+  "ac7a112bd2ab2f81": "Tröskelvärde för körningar vid byte",
+  "9175ab660c2019e1": "Tröskelvärde för komprimeringar vid byte",
   "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "Flikordning",
   "2d1af586539c9b77": "Dold",
@@ -3895,6 +3898,10 @@
     ]
   ],
   "62f99ca5873199c0": [["open"], " öppna · ", ["linked"], " länkade"],
+  "fec9d736afc7b7ba": ["Fortsättning från del ", ["part"]],
+  "7bf10e8b1efbb2bd": "Visa föregående tråd",
+  "b0a00b984b59e761": "Den här tråden har flyttats till en ny session",
+  "7be588c4ebb6dceb": "Öppna ny tråd",
   "e24e37b097fc521a": ["Öppna i ", ["editor"]],
   "6e1ce29c65b7790b": [
     [
@@ -4563,6 +4570,7 @@
     ["openCode"],
     " börjar ändringarna gälla nästa gång T3 Code startar servern. I Codex-tester minskade pauserna från 7–8 sekunder till cirka 20 ms. Codex kräver fjärrkomprimering v2 och tillämpar ändringar nästa tur."
   ],
+  "e8fb74355aa9b476": "Flytta automatiskt långa trådar på toppnivå till en ny länkad session vid ditt nästa meddelande efter att tröskelvärdet för körningar eller komprimeringar har passerats.",
   "5d32a2f2dc3fa825": "Använd standard",
   "9166fb07e13f1ba7": "När du kommer tillbaka",
   "6df173423afc9e8e": "Innan cachen går ut (beta)",

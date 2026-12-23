@@ -1,4 +1,5 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { shouldNavigateToRolledOverThread } from "@t3tools/client-runtime/state/session-rollover";
 import { trimMessageText } from "@t3tools/shared/model";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
@@ -24,6 +25,8 @@ import {
   MessageId,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   type EnvironmentId,
+  type ScopedThreadRef,
+  type ThreadId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -230,6 +233,7 @@ class ThreadOutboxStorageError extends Schema.TaggedError<ThreadOutboxStorageErr
       "flush-drafts",
       "remove-recovered",
       "remove-restored",
+      "retarget-rolled-over",
     ]),
     messageId: Schema.String,
     cause: Schema.Defect(),
@@ -330,6 +334,7 @@ export const completeQueuedMessageDelivery = Effect.fn("ThreadOutbox.completeDel
   queuedMessage: QueuedThreadMessage,
   deliveryRevision: number,
   sequence?: number,
+  rolledOverToThreadId?: ThreadId,
 ) {
   clearThreadComposerError(
     scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId),
@@ -338,9 +343,11 @@ export const completeQueuedMessageDelivery = Effect.fn("ThreadOutbox.completeDel
   yield* forgetCloudQueuedMessage(queuedMessage);
   // Editors can acquire entries during startTurn without bumping revisions; CAS alone would lose unsaved edits.
   if (isEditingQueuedMessage(queuedMessage.messageId)) return "edited" as const;
-  retainAcknowledgedThreadMessage(
-    sequence === undefined ? queuedMessage : { ...queuedMessage, sequence },
-  );
+  if (rolledOverToThreadId === undefined) {
+    retainAcknowledgedThreadMessage(
+      sequence === undefined ? queuedMessage : { ...queuedMessage, sequence },
+    );
+  }
   const removed = yield* storage("remove-delivered", queuedMessage.messageId, () =>
     removeThreadOutboxMessage(
       queuedMessage,
@@ -357,8 +364,39 @@ export const completeQueuedMessageDelivery = Effect.fn("ThreadOutbox.completeDel
       }).pipe(Effect.as(null)),
     ),
   );
-  if (removed === true) return "removed" as const;
-  forgetAcknowledgedThreadMessage(queuedMessage);
+  if (removed === true) {
+    if (rolledOverToThreadId !== undefined) {
+      const sourceKey = scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId);
+      const remaining =
+        appAtomRegistry.get(threadOutboxManager.queuedMessagesByThreadKeyAtom)[sourceKey] ?? [];
+      for (const next of remaining) {
+        if (next.messageId === queuedMessage.messageId || next.creation !== undefined) continue;
+        yield* storage("retarget-rolled-over", next.messageId, () =>
+          threadOutboxManager.modify(next.messageId, (current) =>
+            current.environmentId === queuedMessage.environmentId &&
+            current.threadId === queuedMessage.threadId &&
+            current.creation === undefined
+              ? { ...current, threadId: rolledOverToThreadId }
+              : null,
+          ),
+        ).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("[thread-outbox] failed to retarget queued message after rollover", {
+              environmentId: queuedMessage.environmentId,
+              threadId: queuedMessage.threadId,
+              rolledOverToThreadId,
+              messageId: next.messageId,
+              error: error.cause,
+            }),
+          ),
+        );
+      }
+    }
+    return "removed" as const;
+  }
+  if (rolledOverToThreadId === undefined) {
+    forgetAcknowledgedThreadMessage(queuedMessage);
+  }
   if (removed === null) return "failed" as const;
   threadOutboxDebug.log("delivered message was edited before cleanup", {
     environmentId: queuedMessage.environmentId,
@@ -367,6 +405,28 @@ export const completeQueuedMessageDelivery = Effect.fn("ThreadOutbox.completeDel
   });
   return "edited" as const;
 });
+
+type ThreadRolloverNavigator = (
+  sourceThreadRef: ScopedThreadRef,
+  rolledOverToThreadId: ThreadId,
+) => void;
+
+let threadRolloverNavigator: ThreadRolloverNavigator | null = null;
+
+function navigateToRolledOverThreadIfViewing(
+  sourceThreadRef: ScopedThreadRef,
+  rolledOverToThreadId: ThreadId,
+): void {
+  threadRolloverNavigator?.(sourceThreadRef, rolledOverToThreadId);
+}
+
+export function resolveRolledOverThreadTarget(input: {
+  readonly currentThreadRef: ScopedThreadRef | null;
+  readonly sourceThreadRef: ScopedThreadRef;
+  readonly rolledOverToThreadId: ThreadId;
+}): ScopedThreadRef | null {
+  return shouldNavigateToRolledOverThread(input);
+}
 
 /** Archived threads leave the shell as deleted ones do; only the server can tell them apart. */
 export const queuedMessageThreadExists = Effect.fn("ThreadOutbox.threadExists")(function* (
@@ -1061,6 +1121,9 @@ export function createThreadOutboxDelivery(): {
         interactionMode: sendSettings.interactionMode,
         createdAt: queuedMessage.createdAt,
         dispatchMode: queuedMessage.dispatchMode ?? "start",
+        ...(!queuedMessage.freshContext && (queuedMessage.dispatchMode ?? "start") !== "queue"
+          ? { allowRollover: true }
+          : {}),
         ...(queuedMessage.freshContext ? { freshContext: true } : {}),
         resendAfterSocketLoss: false,
       },
@@ -1073,14 +1136,25 @@ export function createThreadOutboxDelivery(): {
     if (failure?.action === "restore") {
       return yield* restoreQueuedMessage(persistedMessage, failure.message);
     }
+    const rolledOverToThreadId =
+      AsyncResult.isSuccess(deliveryResult) && "rolledOverToThreadId" in deliveryResult.value
+        ? deliveryResult.value.rolledOverToThreadId
+        : undefined;
     acknowledgedExistingThreadMessageIds.add(persistedMessage.messageId);
     const outcome = yield* completeQueuedMessageDelivery(
       persistedMessage,
       deliveryRevision,
       deliveredSequence(deliveryResult),
+      rolledOverToThreadId,
     );
     if (outcome !== "removed") return yield* retryDelivery;
     acknowledgedExistingThreadMessageIds.delete(persistedMessage.messageId);
+    if (rolledOverToThreadId !== undefined) {
+      navigateToRolledOverThreadIfViewing(
+        { environmentId: persistedMessage.environmentId, threadId: persistedMessage.threadId },
+        rolledOverToThreadId,
+      );
+    }
   });
 
   const sendQueuedCreation = Effect.fn("ThreadOutbox.sendQueuedCreation")(function* (
@@ -1679,12 +1753,18 @@ function loadThreadOutbox(isActive: () => boolean): void {
 }
 
 /** App-lifetime: loads the persisted outbox and delivers queued messages. */
-export function installThreadOutboxDelivery(): () => void {
+export function installThreadOutboxDelivery(options?: {
+  readonly onRolledOver?: ThreadRolloverNavigator;
+}): () => void {
   let active = true;
+  threadRolloverNavigator = options?.onRolledOver ?? null;
   loadThreadOutbox(() => active);
   const delivery = createThreadOutboxDelivery();
   return () => {
     active = false;
+    if (threadRolloverNavigator === (options?.onRolledOver ?? null)) {
+      threadRolloverNavigator = null;
+    }
     delivery.dispose();
   };
 }

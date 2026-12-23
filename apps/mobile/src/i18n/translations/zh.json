@@ -2339,10 +2339,13 @@
   "eaa192350a5a77de": "快速创建工作树",
   "852caba091be79ab": "在 Mac 上，从缓存在 T3 主目录中的工作副本克隆新的工作树，无需逐个写入每个文件。无法使用时改为 Git 的常规检出。关闭后会删除缓存。",
   "bfe8496c33b2169d": "后台压缩",
+  "5dfa78d1f00c1755": "自动会话切换",
   "889c35cc22f62748": "MCP 网关",
   "4674823505f89562": "智能体通过 T3 Code 访问 HTTP MCP 服务器，由 T3 Code 登录，并且不把登录信息放进智能体的配置。在别处登录过的服务器需要在这里重新登录。已打开的会话会在其智能体重启后切换。",
   "6bcab932555ed08c": "报告会发送给 T3 团队。你要求的报告会先以卡片形式展示给你，并附上最近几轮的概要。在卡片中打开“包含对话”即可加入报告所涉及轮次的消息正文。",
   "e16a9dad2a2b646f": "连接一个环境以试用其测试版功能。",
+  "ac7a112bd2ab2f81": "切换运行次数阈值",
+  "9175ab660c2019e1": "切换压缩次数阈值",
   "2e9a0d339c3466d9": "The bottom bar shows the first three enabled sections alongside Settings. Remaining sections appear at the top of Settings. Hidden sections appear only here. Settings always stays last. Saved on this device.",
   "55e1dbf06069a49a": "标签顺序",
   "2d1af586539c9b77": "已隐藏",
@@ -3698,6 +3701,10 @@
     ]
   ],
   "62f99ca5873199c0": [["open"], " 个打开 · ", ["linked"], " 个已关联"],
+  "fec9d736afc7b7ba": ["续接自第 ", ["part"], " 部分"],
+  "7bf10e8b1efbb2bd": "查看上一个线程",
+  "b0a00b984b59e761": "此线程已切换至新会话",
+  "7be588c4ebb6dceb": "打开新线程",
   "e24e37b097fc521a": ["在 ", ["editor"], " 中打开"],
   "6e1ce29c65b7790b": [
     [
@@ -4325,6 +4332,7 @@
     ["openCode"],
     "，更改将在 T3 Code 下次启动服务器时生效。在 Codex 测试中，暂停时间从 7–8 秒缩短至约 20 毫秒。Codex 需要远程压缩 v2，更改从下一轮生效。"
   ],
+  "e8fb74355aa9b476": "当超过运行或压缩次数阈值后，在发送下一条消息时自动将较长的顶层线程切换到一个新的关联会话。",
   "5d32a2f2dc3fa825": "使用默认值",
   "9166fb07e13f1ba7": "在你回来后",
   "6df173423afc9e8e": "缓存过期前（测试版）",

@@ -19,6 +19,7 @@ import * as Orchestrator from "./Orchestrator.ts";
 import * as AttachmentClaims from "./AttachmentClaims.ts";
 import { isProviderSignOutPrompt } from "./CommandPolicy.ts";
 import { ProjectionStoreThreadNotFoundError } from "./ProjectionStore.ts";
+import * as SessionRollover from "./SessionRolloverService.ts";
 import * as ThreadLaunch from "./ThreadLaunchService.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 
@@ -239,6 +240,10 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
     (command.type !== "queued-run.edit" || command.attachments === undefined)
   )
     return yield* threads.dispatch(command);
+  if (command.type === "message.dispatch") {
+    const rolledOver = yield* SessionRollover.tryRolloverOnMessageDispatch(command, sender);
+    if (rolledOver !== null) return rolledOver;
+  }
   // An accepted edit's retry replays its receipt even if a later cleanup removed its files.
   if (command.type === "queued-run.edit") {
     if (yield* threads.hasReceipt(command.commandId)) {

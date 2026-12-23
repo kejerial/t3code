@@ -112,6 +112,8 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
         kind: _sourceKind,
         workflowRun: _workflowRun,
         handoff: _handoff,
+        rolledOverFrom: _rolledOverFrom,
+        rolledOverTo: _rolledOverTo,
         movedSubagentBranches: _movedSubagentBranches,
         // The source's rewind is not the fork's to wait on.
         rollbackRequestId: _rollbackRequestId,
