@@ -665,6 +665,31 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "session-rollover-beta",
+    title: msg("Automatic session rollover"),
+    to: "/settings/labs",
+    scope: "environment-defaults",
+    searchTerms: [
+      msg("beta rollover handoff fresh thread session context long runs compactions automatic"),
+    ],
+  },
+  {
+    id: "session-rollover-run-threshold",
+    title: msg("Rollover run threshold"),
+    to: "/settings/labs",
+    targetId: "session-rollover-beta",
+    scope: "environment-defaults",
+    searchTerms: [msg("session rollover runs turns threshold automatic handoff")],
+  },
+  {
+    id: "session-rollover-compaction-threshold",
+    title: msg("Rollover compaction threshold"),
+    to: "/settings/labs",
+    targetId: "session-rollover-beta",
+    scope: "environment-defaults",
+    searchTerms: [msg("session rollover compactions threshold automatic handoff")],
+  },
+  {
     id: "mcp-gateway-beta",
     title: msg("MCP gateway"),
     to: "/settings/labs",

@@ -256,6 +256,7 @@ import {
   threadHandoffSendBlockReason,
   useThreadHandoffBannerItem,
 } from "./chat/ThreadHandoffBanner";
+import { useThreadRolloverBannerItems } from "./chat/ThreadRolloverBanner";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { ComposerContextPermissions } from "./ComposerContextPermissions";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
@@ -3226,6 +3227,7 @@ export default function ChatView(props: ChatViewProps) {
     messages,
   );
   const threadHandoffBannerItem = useThreadHandoffBannerItem(activeThreadShell);
+  const threadRolloverBannerItems = useThreadRolloverBannerItems(activeThreadShell);
   const composerBannerItems = (() => {
     const handoffItems = threadHandoffBannerItem === null ? [] : [threadHandoffBannerItem];
     const fallbackSelection = draftFallback?.selection;
@@ -3308,6 +3310,7 @@ export default function ChatView(props: ChatViewProps) {
         ...heldSendItems,
         ...systemComposerBannerItems,
         ...handoffItems,
+        ...threadRolloverBannerItems,
       ];
     }
     return [
@@ -3321,6 +3324,7 @@ export default function ChatView(props: ChatViewProps) {
       ...heldSendItems,
       ...systemComposerBannerItems,
       ...handoffItems,
+      ...threadRolloverBannerItems,
       branchMismatchBannerItem(
         {
           mismatchKey: activeBranchMismatchKey,

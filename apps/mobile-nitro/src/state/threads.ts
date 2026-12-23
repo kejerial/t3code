@@ -438,6 +438,7 @@ export function sendMessage(
         runtimeMode,
         interactionMode,
         dispatchMode,
+        ...(input.freshContext || dispatchMode === "queue" ? {} : { allowRollover: true }),
         ...(input.freshContext ? { freshContext: true } : {}),
       },
     });

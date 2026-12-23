@@ -51,10 +51,12 @@ import {
   type CodexFeedbackSubmission,
 } from "@t3tools/client-runtime/state/threads";
 import {
+  parseScopedThreadKey,
   scopedThreadKey,
   scopeProjectRef,
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
+import { shouldNavigateToRolledOverThread } from "@t3tools/client-runtime/state/session-rollover";
 import { createModelSelection } from "@t3tools/shared/model";
 import { type SetStateAction, useLayoutEffect, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -1766,6 +1768,9 @@ export function useComposerSend(input: ComposerSendInput) {
           runtimeMode,
           interactionMode: DEFAULT_INTERACTION_MODE,
           dispatchMode: turnDispatchMode,
+          ...(bootstrap === undefined && freshArm === undefined && turnDispatchMode !== "queue"
+            ? { allowRollover: true }
+            : {}),
           ...(freshArm === undefined ? {} : { freshContext: true }),
           ...(bootstrap ? { bootstrap } : {}),
           createdAt: messageCreatedAt,
@@ -1800,6 +1805,18 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
+        const rolledOverToThreadId =
+          "rolledOverToThreadId" in startResult.value
+            ? startResult.value.rolledOverToThreadId
+            : undefined;
+        if (rolledOverToThreadId !== undefined) {
+          setOptimisticUserMessages((existing) => {
+            const next = existing.filter((message) => message.id !== messageIdForSend);
+            return next.length === existing.length ? existing : next;
+          });
+          optimisticBlobPreviews.release(optimisticMessage);
+          if (isCurrentRouteThread()) resetLocalDispatch();
+        }
         if (isSkillReloadCommand(trimmed)) {
           void refreshProviders({
             environmentId,
@@ -1831,6 +1848,15 @@ export function useComposerSend(input: ComposerSendInput) {
             clearBackgroundDraftSubmissionByRef(sentDraftThreadRef);
           }
         }
+        const currentThreadRef =
+          currentRouteThreadKeyRef.current === null
+            ? null
+            : parseScopedThreadKey(currentRouteThreadKeyRef.current);
+        const rolloverTarget = shouldNavigateToRolledOverThread({
+          currentThreadRef,
+          sourceThreadRef: scopeThreadRef(environmentId, threadIdForSend),
+          rolledOverToThreadId,
+        });
         if (backgroundThreadRef) {
           if (backgroundDraftOpened) {
             toastManager.add({
@@ -1848,6 +1874,11 @@ export function useComposerSend(input: ComposerSendInput) {
               },
             });
           }
+        } else if (rolloverTarget !== null && submissionIntent === "foreground") {
+          void navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(rolloverTarget),
+          });
         } else if (currentRouteThreadKeyRef.current === routeThreadKey) {
           if (submissionIntent === "background") handleNewThreadInActiveProject();
           else advanceToNextThread?.();

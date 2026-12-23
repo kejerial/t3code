@@ -1,13 +1,18 @@
 import {
   backgroundCompactionDescription,
   managedCapabilityDenial,
+  sessionRolloverDescription,
 } from "@t3tools/client-runtime/contract-labels";
 import { useAuth } from "@clerk/react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { FlaskConicalIcon } from "lucide-react";
 import { useState } from "react";
 import {
+  DEFAULT_SESSION_ROLLOVER_COMPACTION_THRESHOLD,
+  DEFAULT_SESSION_ROLLOVER_RUN_THRESHOLD,
   DEFAULT_WORKFLOW_SKIPPED_RUNS_KEPT,
+  MAX_SESSION_ROLLOVER_COMPACTION_THRESHOLD,
+  MAX_SESSION_ROLLOVER_RUN_THRESHOLD,
   MAX_WORKFLOW_SKIPPED_RUNS_KEPT,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
@@ -126,6 +131,9 @@ function LabsSettings() {
         <WorkflowsRow />
         <WorkflowSkippedRunsRow />
         <BackgroundCompactionRow />
+        <SessionRolloverRow />
+        <SessionRolloverRunThresholdRow />
+        <SessionRolloverCompactionThresholdRow />
         <McpGatewayRow />
         <SimlockHostsRow />
         <FastWorktreeCheckoutRow />
@@ -407,6 +415,140 @@ function BackgroundCompactionRow() {
           }
           aria-label={gt`Background compaction`}
         />
+      }
+    />
+  );
+}
+
+function SessionRolloverRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  const m = useMessages();
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("session-rollover-beta")}
+      settingKeys={["sessionRolloverEnabled"]}
+      description={m(sessionRolloverDescription)}
+      control={
+        <ScopedSwitch
+          settingKeys={["sessionRolloverEnabled"]}
+          checked={settings.sessionRolloverEnabled}
+          onCheckedChange={(checked) =>
+            updateSettings({ sessionRolloverEnabled: Boolean(checked) })
+          }
+          aria-label={gt`Automatic session rollover`}
+        />
+      }
+    />
+  );
+}
+
+function SessionRolloverRunThresholdRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const mixed = useScopedSettingsMixed(["sessionRolloverRunThreshold"]);
+  const gt = useGT();
+  if (!settings.sessionRolloverEnabled) return null;
+  const threshold = settings.sessionRolloverRunThreshold;
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("session-rollover-run-threshold")}
+      settingKeys={["sessionRolloverRunThreshold"]}
+      description={gt`Executed runs before a top-level thread rolls over on your next message.`}
+      resetAction={
+        mixed || threshold !== DEFAULT_SESSION_ROLLOVER_RUN_THRESHOLD ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset rollover run threshold to default`}
+            onClick={() =>
+              updateSettings({
+                sessionRolloverRunThreshold: DEFAULT_SESSION_ROLLOVER_RUN_THRESHOLD,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <div className="w-24">
+          <NumberField
+            value={mixed ? null : threshold}
+            min={1}
+            max={MAX_SESSION_ROLLOVER_RUN_THRESHOLD}
+            format={NO_GROUPING}
+            size="sm"
+            onValueCommitted={(value) => {
+              if (value === null || !Number.isInteger(value) || (!mixed && value === threshold))
+                return;
+              updateSettings({ sessionRolloverRunThreshold: value });
+            }}
+          >
+            <NumberFieldGroup>
+              <NumberFieldInput
+                aria-label={gt`Rollover run threshold`}
+                placeholder={mixed ? gt`Mixed` : undefined}
+                onKeyDown={commitNumberFieldOnEnter}
+              />
+            </NumberFieldGroup>
+          </NumberField>
+        </div>
+      }
+    />
+  );
+}
+
+function SessionRolloverCompactionThresholdRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const mixed = useScopedSettingsMixed(["sessionRolloverCompactionThreshold"]);
+  const gt = useGT();
+  if (!settings.sessionRolloverEnabled) return null;
+  const threshold = settings.sessionRolloverCompactionThreshold;
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("session-rollover-compaction-threshold")}
+      settingKeys={["sessionRolloverCompactionThreshold"]}
+      description={gt`Completed compactions before a top-level thread rolls over on your next message.`}
+      resetAction={
+        mixed || threshold !== DEFAULT_SESSION_ROLLOVER_COMPACTION_THRESHOLD ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset rollover compaction threshold to default`}
+            onClick={() =>
+              updateSettings({
+                sessionRolloverCompactionThreshold: DEFAULT_SESSION_ROLLOVER_COMPACTION_THRESHOLD,
+              })
+            }
+          />
+        ) : null
+      }
+      control={
+        <div className="w-24">
+          <NumberField
+            value={mixed ? null : threshold}
+            min={1}
+            max={MAX_SESSION_ROLLOVER_COMPACTION_THRESHOLD}
+            format={NO_GROUPING}
+            size="sm"
+            onValueCommitted={(value) => {
+              if (value === null || !Number.isInteger(value) || (!mixed && value === threshold))
+                return;
+              updateSettings({ sessionRolloverCompactionThreshold: value });
+            }}
+          >
+            <NumberFieldGroup>
+              <NumberFieldInput
+                aria-label={gt`Rollover compaction threshold`}
+                placeholder={mixed ? gt`Mixed` : undefined}
+                onKeyDown={commitNumberFieldOnEnter}
+              />
+            </NumberFieldGroup>
+          </NumberField>
+        </div>
       }
     />
   );

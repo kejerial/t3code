@@ -1,10 +1,18 @@
-import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
+import {
+  backgroundCompactionDescription,
+  sessionRolloverDescription,
+} from "@t3tools/client-runtime/contract-labels";
 import { T, useGT, useMessages } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
+import { NumberField } from "../../components/ui/NumberField";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import {
   AuthSettingsWriteScope,
+  DEFAULT_SESSION_ROLLOVER_COMPACTION_THRESHOLD,
+  DEFAULT_SESSION_ROLLOVER_RUN_THRESHOLD,
   isManagedSettingPath,
+  MAX_SESSION_ROLLOVER_COMPACTION_THRESHOLD,
+  MAX_SESSION_ROLLOVER_RUN_THRESHOLD,
   type ServerSettingsPatch,
 } from "@t3tools/contracts";
 import { useEnvironmentsWithScope } from "../../state/session";
@@ -146,6 +154,7 @@ export function SettingsLabsRouteScreen() {
           setting="backgroundCompactionEnabled"
           description={m(backgroundCompactionDescription)}
         />
+        <SessionRolloverBetaSection />
         <MachineBetaSection
           title={gt`MCP gateway`}
           icon="server.rack"
@@ -429,6 +438,110 @@ function MachineBetaSection({
         })}
       </SettingsSection>
       <Text className="px-2 text-sm text-foreground-muted">{description}</Text>
+    </View>
+  );
+}
+
+function SessionRolloverBetaSection() {
+  const m = useMessages();
+  const gt = useGT();
+  const { environments } = useEnvironments();
+  const supported = environments.filter(
+    (environment) =>
+      environment.connection.phase === "connected" && environment.serverConfig != null,
+  );
+  const writable = useEnvironmentsWithScope(supported, AuthSettingsWriteScope);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings, {
+    label: "sessionRollover beta update",
+    reportFailure: true,
+  });
+  if (supported.length === 0) return null;
+  return (
+    <View className="gap-3">
+      <SettingsSection title={gt`Beta: ${{ feature: gt`Automatic session rollover` }}`}>
+        {supported.map((environment) => {
+          const settings = environment.serverConfig?.settings;
+          const policy = environment.serverConfig?.managedPolicy;
+          const enabled = settings?.sessionRolloverEnabled === true;
+          const enabledManaged = isManagedSettingPath(policy, "sessionRolloverEnabled");
+          const runManaged = isManagedSettingPath(policy, "sessionRolloverRunThreshold");
+          const compactionManaged = isManagedSettingPath(
+            policy,
+            "sessionRolloverCompactionThreshold",
+          );
+          const canWrite = writable.has(environment.environmentId);
+          return (
+            <View key={environment.environmentId}>
+              <SettingsSwitchRow
+                icon="arrow.triangle.2.circlepath"
+                label={environment.label}
+                {...(enabledManaged
+                  ? {
+                      subtitle: gt`Managed by ${{ organization: policy?.organization }}.`,
+                    }
+                  : {})}
+                value={enabled}
+                disabled={enabledManaged || !canWrite}
+                onValueChange={(value) =>
+                  void updateSettings({
+                    environmentId: environment.environmentId,
+                    input: { patch: { sessionRolloverEnabled: value } },
+                  })
+                }
+              />
+              {enabled ? (
+                <>
+                  <View className="flex-row items-center gap-4 px-4 py-4 android:min-h-14 android:py-3">
+                    <View className="w-[22px] android:w-6" />
+                    <Text className="flex-1 text-foreground text-lg android:text-base">
+                      {gt`Rollover run threshold`}
+                    </Text>
+                    <NumberField
+                      value={
+                        settings?.sessionRolloverRunThreshold ??
+                        DEFAULT_SESSION_ROLLOVER_RUN_THRESHOLD
+                      }
+                      min={1}
+                      max={MAX_SESSION_ROLLOVER_RUN_THRESHOLD}
+                      label={gt`Rollover run threshold`}
+                      disabled={runManaged || !canWrite}
+                      onValueChange={(value) =>
+                        void updateSettings({
+                          environmentId: environment.environmentId,
+                          input: { patch: { sessionRolloverRunThreshold: value } },
+                        })
+                      }
+                    />
+                  </View>
+                  <View className="flex-row items-center gap-4 px-4 py-4 android:min-h-14 android:py-3">
+                    <View className="w-[22px] android:w-6" />
+                    <Text className="flex-1 text-foreground text-lg android:text-base">
+                      {gt`Rollover compaction threshold`}
+                    </Text>
+                    <NumberField
+                      value={
+                        settings?.sessionRolloverCompactionThreshold ??
+                        DEFAULT_SESSION_ROLLOVER_COMPACTION_THRESHOLD
+                      }
+                      min={1}
+                      max={MAX_SESSION_ROLLOVER_COMPACTION_THRESHOLD}
+                      label={gt`Rollover compaction threshold`}
+                      disabled={compactionManaged || !canWrite}
+                      onValueChange={(value) =>
+                        void updateSettings({
+                          environmentId: environment.environmentId,
+                          input: { patch: { sessionRolloverCompactionThreshold: value } },
+                        })
+                      }
+                    />
+                  </View>
+                </>
+              ) : null}
+            </View>
+          );
+        })}
+      </SettingsSection>
+      <Text className="px-2 text-sm text-foreground-muted">{m(sessionRolloverDescription)}</Text>
     </View>
   );
 }

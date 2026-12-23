@@ -67,6 +67,20 @@ const harness = vi.hoisted(() => ({
 
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 
+vi.mock("@react-navigation/native", () => ({
+  StackActions: {
+    replace: vi.fn((name: string, params: unknown) => ({ type: "REPLACE", name, params })),
+  },
+}));
+
+vi.mock("../lib/rootNavigation", () => ({
+  rootNavigationRef: {
+    isReady: () => false,
+    getCurrentRoute: () => undefined,
+    dispatch: vi.fn(),
+  },
+}));
+
 vi.mock("expo-file-system", () => ({
   Directory: harness.draftFile.Directory,
   File: harness.draftFile.File,
@@ -352,6 +366,26 @@ describe("thread outbox drain delivery cleanup", () => {
       expect(remainingMessages()).toEqual([]);
       expect(appAtomRegistry.get(acknowledgedThreadMessagesAtom)).toEqual([message]);
     }),
+  );
+
+  it.effect(
+    "skips retaining a ghost row on the old thread and retargets queued follow-ups on rollover",
+    () =>
+      Effect.gen(function* () {
+        const first = queuedMessage({ messageId: "message-rollover-1", text: "first" });
+        const second = queuedMessage({ messageId: "message-rollover-2", text: "follow-up" });
+        const rolledOverTo = ThreadId.make("thread-2");
+        yield* Effect.promise(() => harness.manager.enqueue(first));
+        yield* Effect.promise(() => harness.manager.enqueue(second));
+        const deliveryRevision = harness.manager.revisionOf(first.messageId);
+
+        expect(yield* completeQueuedMessageDelivery(first, deliveryRevision, 9, rolledOverTo)).toBe(
+          "removed",
+        );
+
+        expect(appAtomRegistry.get(acknowledgedThreadMessagesAtom)).toEqual([]);
+        expect(remainingMessages()).toEqual([{ ...second, threadId: rolledOverTo }]);
+      }),
   );
 });
 

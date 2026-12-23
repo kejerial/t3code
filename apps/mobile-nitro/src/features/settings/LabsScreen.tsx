@@ -1,11 +1,18 @@
-import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
+import {
+  backgroundCompactionDescription,
+  sessionRolloverDescription,
+} from "@t3tools/client-runtime/contract-labels";
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthSettingsWriteScope,
+  DEFAULT_SESSION_ROLLOVER_COMPACTION_THRESHOLD,
+  DEFAULT_SESSION_ROLLOVER_RUN_THRESHOLD,
   type EnvironmentId,
   isManagedSettingPath,
+  MAX_SESSION_ROLLOVER_COMPACTION_THRESHOLD,
+  MAX_SESSION_ROLLOVER_RUN_THRESHOLD,
   type ServerSettingsPatch,
 } from "@t3tools/contracts";
 import { msg } from "gt-i18n";
@@ -25,9 +32,11 @@ import { serverEnvironment, useEnvironmentScope } from "../../state/server.ts";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
+import { Pressable } from "../../ui/Pressable.tsx";
 import { useFloatingBottom } from "../../ui/bottomInsets.ts";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
+import { prompt } from "../../ui/uikit.ts";
 import { Note, SettingsPage, ToggleRow } from "./controls.tsx";
 
 interface LabsEnvironment {
@@ -243,6 +252,17 @@ function LabsSettings() {
       )}
       {environments.length === 0 ? null : (
         <GroupedSection
+          key="session-rollover"
+          title={m(msg`Beta: ${{ feature: m(msg("Automatic session rollover")) }}`)}
+          footer={m(sessionRolloverDescription)}
+        >
+          {environments.map((entry) => (
+            <SessionRolloverMachineRows key={entry.environmentId} environment={entry} />
+          ))}
+        </GroupedSection>
+      )}
+      {environments.length === 0 ? null : (
+        <GroupedSection
           key="mcp-gateway"
           title={m(msg`Beta: ${{ feature: m(msg("MCP gateway")) }}`)}
           footer={m(
@@ -288,5 +308,165 @@ function MachineBetaRow(props: {
       disabled={managed || !writable}
       onChange={(value) => updateSettings(environment.environmentId, { [setting]: value })}
     />
+  );
+}
+
+function clampThreshold(value: number, max: number): number {
+  return Math.max(1, Math.min(max, Math.round(value)));
+}
+
+function SessionRolloverMachineRows(props: { readonly environment: LabsEnvironment }) {
+  const { environment } = props;
+  const m = useMessages();
+  const theme = useTheme();
+  const writable = useEnvironmentScope(environment.environmentId, AuthSettingsWriteScope);
+  const policy = environment.config.managedPolicy;
+  const enabled = environment.config.settings.sessionRolloverEnabled === true;
+  const enabledManaged = isManagedSettingPath(policy, "sessionRolloverEnabled");
+  const runManaged = isManagedSettingPath(policy, "sessionRolloverRunThreshold");
+  const compactionManaged = isManagedSettingPath(policy, "sessionRolloverCompactionThreshold");
+  const runThreshold =
+    environment.config.settings.sessionRolloverRunThreshold ??
+    DEFAULT_SESSION_ROLLOVER_RUN_THRESHOLD;
+  const compactionThreshold =
+    environment.config.settings.sessionRolloverCompactionThreshold ??
+    DEFAULT_SESSION_ROLLOVER_COMPACTION_THRESHOLD;
+
+  return (
+    <View>
+      <ToggleRow
+        title={environment.label}
+        {...(enabledManaged
+          ? {
+              description: m(msg`Managed by ${{ organization: policy?.organization }}.`),
+            }
+          : {})}
+        value={enabled}
+        disabled={enabledManaged || !writable}
+        onChange={(value) =>
+          updateSettings(environment.environmentId, { sessionRolloverEnabled: value })
+        }
+      />
+      {enabled ? (
+        <>
+          <View
+            layout={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              minHeight: 52,
+              paddingLeft: 18,
+              paddingRight: 18,
+              paddingTop: 8,
+              paddingBottom: 8,
+            }}
+          >
+            <Text fontSize={17} color={theme.foreground} layout={{ flex: 1 }}>
+              {m(msg("Rollover run threshold"))}
+            </Text>
+            <RolloverThresholdField
+              title={m(msg("Rollover run threshold"))}
+              value={runThreshold}
+              max={MAX_SESSION_ROLLOVER_RUN_THRESHOLD}
+              disabled={runManaged || !writable}
+              onValueChange={(value) =>
+                updateSettings(environment.environmentId, { sessionRolloverRunThreshold: value })
+              }
+            />
+          </View>
+          <View
+            layout={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 12,
+              minHeight: 52,
+              paddingLeft: 18,
+              paddingRight: 18,
+              paddingTop: 8,
+              paddingBottom: 8,
+            }}
+          >
+            <Text fontSize={17} color={theme.foreground} layout={{ flex: 1 }}>
+              {m(msg("Rollover compaction threshold"))}
+            </Text>
+            <RolloverThresholdField
+              title={m(msg("Rollover compaction threshold"))}
+              value={compactionThreshold}
+              max={MAX_SESSION_ROLLOVER_COMPACTION_THRESHOLD}
+              disabled={compactionManaged || !writable}
+              onValueChange={(value) =>
+                updateSettings(environment.environmentId, {
+                  sessionRolloverCompactionThreshold: value,
+                })
+              }
+            />
+          </View>
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+function RolloverThresholdField(props: {
+  readonly title: string;
+  readonly value: number;
+  readonly max: number;
+  readonly disabled: boolean;
+  readonly onValueChange: (value: number) => void;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const canDecrease = !props.disabled && props.value > 1;
+  const canIncrease = !props.disabled && props.value < props.max;
+  const enterValue = async () => {
+    if (props.disabled) return;
+    const raw = await prompt({
+      title: props.title,
+      initialValue: String(props.value),
+      confirmText: m(msg("Save")),
+    });
+    if (raw === undefined) return;
+    const parsed = Number(raw.trim());
+    if (!Number.isFinite(parsed)) return;
+    const clamped = clampThreshold(parsed, props.max);
+    if (clamped !== props.value) props.onValueChange(clamped);
+  };
+  return (
+    <View layout={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <Pressable
+        onPress={() => {
+          if (canDecrease) props.onValueChange(clampThreshold(props.value - 1, props.max));
+        }}
+        layout={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
+        style={{ background: theme.subtle, cornerRadius: 16, opacity: canDecrease ? 1 : 0.4 }}
+      >
+        <Icon name="minus" size={14} color={theme.foreground} />
+      </Pressable>
+      <Pressable
+        onPress={() => void enterValue()}
+        layout={{
+          minWidth: 56,
+          height: 32,
+          paddingLeft: 10,
+          paddingRight: 10,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+        style={{ background: theme.subtle, cornerRadius: 10, opacity: props.disabled ? 0.5 : 1 }}
+      >
+        <Text fontSize={15} fontWeight="medium" color={theme.foreground}>
+          {String(props.value)}
+        </Text>
+      </Pressable>
+      <Pressable
+        onPress={() => {
+          if (canIncrease) props.onValueChange(clampThreshold(props.value + 1, props.max));
+        }}
+        layout={{ width: 32, height: 32, alignItems: "center", justifyContent: "center" }}
+        style={{ background: theme.subtle, cornerRadius: 16, opacity: canIncrease ? 1 : 0.4 }}
+      >
+        <Icon name="plus" size={14} color={theme.foreground} />
+      </Pressable>
+    </View>
   );
 }

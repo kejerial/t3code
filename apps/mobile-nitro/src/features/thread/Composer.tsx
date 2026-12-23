@@ -14,6 +14,7 @@ import {
   composerRunsDraftLocally,
   FORK_UNAVAILABLE,
 } from "@t3tools/client-runtime/state/composer-dispatch";
+import { shouldNavigateToRolledOverThread } from "@t3tools/client-runtime/state/session-rollover";
 import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
@@ -1410,13 +1411,50 @@ export const Composer = memo(function Composer(props: {
     if (failure !== null) {
       setSentOverSuggestion(composerKey, null);
     } else {
+      const rolledOverToThreadId =
+        result !== null && result._tag === "Success" && "rolledOverToThreadId" in result.value
+          ? result.value.rolledOverToThreadId
+          : undefined;
+      if (rolledOverToThreadId !== undefined) {
+        setSentOverSuggestion(composerKey, null);
+      }
       reviewComments.commit();
       if (freshContext) setFreshSessionPending(composerKey, false);
       setKeepFullHistory(composerKey, false);
       armLiveActivityForThread(
-        props.threadRef,
+        rolledOverToThreadId === undefined
+          ? props.threadRef
+          : { environmentId: props.threadRef.environmentId, threadId: rolledOverToThreadId },
         reviewComments.text.split("\n")[0]?.slice(0, 60) ?? "",
       );
+      if (rolledOverToThreadId !== undefined) {
+        const navState = navigation.getState();
+        const activeRoute = navState.routes[navState.index];
+        const activeParams =
+          activeRoute?.name === "Thread"
+            ? (activeRoute.params as { environmentId?: unknown; threadId?: unknown } | undefined)
+            : undefined;
+        const currentThreadRef =
+          typeof activeParams?.environmentId === "string" &&
+          typeof activeParams?.threadId === "string"
+            ? {
+                environmentId: activeParams.environmentId as ScopedThreadRef["environmentId"],
+                threadId: activeParams.threadId as ScopedThreadRef["threadId"],
+              }
+            : null;
+        const rolloverTarget = shouldNavigateToRolledOverThread({
+          currentThreadRef,
+          sourceThreadRef: props.threadRef,
+          rolledOverToThreadId,
+        });
+        if (rolloverTarget !== null) {
+          navigation.replace("Thread", {
+            ...rolloverTarget,
+            title: "",
+            subtitle: "",
+          });
+        }
+      }
     }
     settle(failure, failure !== null ? reviewComments.restore : undefined);
   };

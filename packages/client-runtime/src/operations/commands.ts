@@ -239,6 +239,8 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly dispatchMode?: "auto" | "queue" | "steer" | "restart" | "start";
   /** Start a new provider session; needs the server's `freshContext` capability. */
   readonly freshContext?: boolean;
+  /** Let the server roll a long top-level thread over into a fresh session on this send. */
+  readonly allowRollover?: boolean;
   /** Defaults to true. Callers with their own retry queue opt out so a dead socket fails fast. */
   readonly resendAfterSocketLoss?: boolean;
 }
@@ -969,6 +971,13 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
   }
 
   const requestedMode = input.dispatchMode ?? "auto";
+  const allowRollover =
+    input.allowRollover === true &&
+    !input.freshContext &&
+    input.manualContinuationOfRunId === undefined &&
+    input.sourceProposedPlan === undefined &&
+    input.message.idleCompaction === undefined &&
+    requestedMode !== "queue";
   if (requestedMode === "start") {
     return yield* dispatchMessage(
       {
@@ -998,6 +1007,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
           ? {}
           : { sourcePlanRef: input.sourceProposedPlan }),
         ...(input.freshContext ? { freshContext: true } : {}),
+        ...(allowRollover ? { allowRollover: true as const } : {}),
         dispatchMode: { type: "start_immediately" },
       },
       resend,
@@ -1028,6 +1038,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
         ? {}
         : { sourcePlanRef: input.sourceProposedPlan }),
       ...(input.freshContext ? { freshContext: true } : {}),
+      ...(allowRollover ? { allowRollover: true as const } : {}),
       ...(requestedMode !== "queue" ? { deliveryIntent: requestedMode } : {}),
       dispatchMode,
     },
