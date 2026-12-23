@@ -264,30 +264,43 @@ function storageCleanupActivityAt(thread: OrchestrationV2ThreadShell): number {
   );
 }
 
-/** Only a complete subagent or side chat chain within this worktree shares ownership. */
-function worktreeOwner<T extends Pick<OrchestrationV2ThreadShell, "id" | "lineage">>(
-  threads: ReadonlyArray<T>,
-) {
+/** Only a complete subagent, side chat, or rollover chain within this worktree shares ownership. */
+function worktreeOwner<
+  T extends Pick<OrchestrationV2ThreadShell, "id" | "lineage" | "rolledOverFrom" | "rolledOverTo">,
+>(threads: ReadonlyArray<T>, options?: { readonly includeRolloverChains?: boolean }) {
   if (threads.length === 1) return threads[0];
+  const includeRolloverChains = options?.includeRolloverChains ?? true;
   const byId = new Map(threads.map((thread) => [thread.id, thread]));
-  const tops = threads.filter((thread) => !byId.has(thread.lineage.parentThreadId!));
+  const nextOwner = (thread: T): T | undefined => {
+    const parent =
+      thread.lineage.parentThreadId === null ? undefined : byId.get(thread.lineage.parentThreadId);
+    if (parent !== undefined) {
+      return (thread.lineage.relationshipToParent === "subagent" ||
+        thread.lineage.sideChat === true) &&
+        thread.lineage.rootThreadId === parent.lineage.rootThreadId
+        ? parent
+        : undefined;
+    }
+    if (!includeRolloverChains) return undefined;
+    const successor =
+      thread.rolledOverTo === undefined ? undefined : byId.get(thread.rolledOverTo.threadId);
+    if (successor !== undefined && successor.rolledOverFrom?.threadId === thread.id) {
+      return successor;
+    }
+    return undefined;
+  };
+  const tops = threads.filter((thread) => nextOwner(thread) === undefined);
   if (tops.length !== 1) return undefined;
   const owner = tops[0]!;
   for (const thread of threads) {
     let current = thread;
     const seen = new Set<string>();
     while (current.id !== owner.id) {
-      if (
-        seen.has(current.id) ||
-        (current.lineage.relationshipToParent !== "subagent" &&
-          current.lineage.sideChat !== true) ||
-        current.lineage.rootThreadId !== owner.lineage.rootThreadId
-      )
-        return undefined;
+      if (seen.has(current.id)) return undefined;
       seen.add(current.id);
-      const parent = byId.get(current.lineage.parentThreadId!);
-      if (parent === undefined) return undefined;
-      current = parent;
+      const next = nextOwner(current);
+      if (next === undefined) return undefined;
+      current = next;
     }
   }
   return owner;
@@ -1859,7 +1872,7 @@ const make = Effect.gen(function* () {
             ?.find(
               (deleted) =>
                 resolveWorktreeCleanup(serverSettings, deleted.projectId).worktreeOnDelete &&
-                worktreeOwner([deleted, ...group]) === deleted,
+                worktreeOwner([deleted, ...group], { includeRolloverChains: false }) === deleted,
             ) ??
           worktreeOwner(group) ??
           group[0]!,
@@ -2072,7 +2085,9 @@ const make = Effect.gen(function* () {
             const latestKeys = yield* Effect.forEach(latestGroup, (shell) =>
               shell.worktreePath === null ? Effect.succeed(null) : canonical(shell.worktreePath),
             );
-            const latestOwner = worktreeOwner(deleted ? [thread, ...latestGroup] : latestGroup);
+            const latestOwner = worktreeOwner(deleted ? [thread, ...latestGroup] : latestGroup, {
+              includeRolloverChains: !deleted,
+            });
             if (
               latestGroup.length !== group.length ||
               latestOwner?.id !== thread.id ||

@@ -113,6 +113,7 @@ export function withCreationProvenance(
         initialMessage: _initialMessage,
         reviewPullRequest: _reviewPullRequest,
         workflowRun: _workflowRun,
+        rollover: _rollover,
         ...rest
       } = command;
       return { ...rest, ...provenance };
@@ -133,7 +134,7 @@ function existingThreadIdsForCommand(
 ): ReadonlyArray<ThreadId> {
   switch (command.type) {
     case "thread.create":
-      return [];
+      return command.rollover === undefined ? [] : [command.rollover.sourceThreadId];
     // Read-state commands only rewrite the thread payload's visited/unread
     // watermark and open stats; they never touch messages, so they do not need the imported
     // v1 transcript hydrated first. Visits fire on every thread-activity bump

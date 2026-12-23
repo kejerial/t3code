@@ -20,6 +20,7 @@ import * as Sqlite from "./persistence/Sqlite.ts";
 import { checkpointRefForScopeOrdinal } from "./orchestration-v2/CheckpointService.ts";
 import {
   DEFAULT_SERVER_SETTINGS,
+  PositiveInt,
   type WorktreeKeepWhen,
   type StorageCleanupSettings,
   type TerminalSummary,
@@ -2601,6 +2602,69 @@ describe("deleted thread worktrees", () => {
       yield* fixture.service.runNow;
       expect(yield* fixture.fs.exists(fixture.worktree)).toBe(false);
     }).pipe(Effect.provide(cleanupTestLayer)),
+  );
+
+  it.effect(
+    "preserves a rollover chain worktree while the successor is active and cleans it once eligible",
+    () =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(NOW_MS);
+        const fixture = yield* cleanupFixture({
+          ...DISABLED_STORAGE_CLEANUP,
+          worktreeSettledAfterDays: 7,
+        });
+        const oldThreadId = ThreadId.make("thread-rollover-old");
+        const newThreadId = ThreadId.make("thread-rollover-new");
+        const oldThread = shell({
+          id: oldThreadId,
+          branch: "feature",
+          worktreePath: fixture.worktree,
+          lineage: { rootThreadId: oldThreadId, parentThreadId: null, relationshipToParent: null },
+          settledAt: at(-10 * DAY_MS),
+          updatedAt: at(-10 * DAY_MS),
+          latestRunCompletedAt: at(-10 * DAY_MS),
+          rolledOverTo: { threadId: newThreadId },
+        });
+        const activeNewThread = shell({
+          id: newThreadId,
+          branch: "feature",
+          worktreePath: fixture.worktree,
+          lineage: { rootThreadId: newThreadId, parentThreadId: null, relationshipToParent: null },
+          settledAt: null,
+          updatedAt: at(-DAY_MS),
+          latestRunCompletedAt: at(-DAY_MS),
+          rolledOverFrom: { threadId: oldThreadId, part: PositiveInt.make(2) },
+        });
+
+        fixture.setThreads([oldThread, activeNewThread]);
+        const keptReport = yield* fixture.service.runNow;
+        expect(yield* fixture.fs.exists(fixture.worktree)).toBe(true);
+        expect(keptReport.entries.find((entry) => entry.path === fixture.worktree)).toMatchObject({
+          outcome: "kept",
+          threadId: newThreadId,
+          reason: "Not settled",
+        });
+
+        // Once the successor is settled past the threshold, the worktree is removed instead of
+        // being stuck as "shared by 2 threads".
+        fixture.setThreads([
+          oldThread,
+          shell({
+            ...activeNewThread,
+            settledAt: at(-8 * DAY_MS),
+            updatedAt: at(-8 * DAY_MS),
+            latestRunCompletedAt: at(-8 * DAY_MS),
+          }),
+        ]);
+        const removedReport = yield* fixture.service.runNow;
+        expect(yield* fixture.fs.exists(fixture.worktree)).toBe(false);
+        expect(
+          removedReport.entries.find((entry) => entry.path === fixture.worktree),
+        ).toMatchObject({
+          outcome: "removed",
+          threadId: newThreadId,
+        });
+      }).pipe(Effect.provide(cleanupTestLayer)),
   );
 
   // Releases one stopped-session event after the startup sweep and returns the snapshot reads it caused.
