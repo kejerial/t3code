@@ -31,14 +31,21 @@ if [ "${1:-}" = "--upstream" ]; then
   git merge --no-edit upstream/main
 fi
 
-vp install
-rm -f release/T3-Code-*-arm64.*
-T3CODE_DESKTOP_UPDATE_REPOSITORY="$UPDATE_REPOSITORY" vp run dist:desktop:dmg:arm64
+lock_stamp="node_modules/.t3-local-install.sha256"
+lock_hash="$(shasum -a 256 pnpm-lock.yaml pnpm-workspace.yaml package.json | shasum -a 256 | awk '{print $1}')"
+if [ ! -d node_modules ] || [ ! -f "$lock_stamp" ] || [ "$(cat "$lock_stamp")" != "$lock_hash" ]; then
+  vp install
+  printf '%s\n' "$lock_hash" > "$lock_stamp"
+fi
 
-zip="$(ls -t release/T3-Code-*-arm64.zip | head -1)"
-staging="$(mktemp -d)"
-trap 'rm -rf "$staging"' EXIT
-ditto -x -k "$zip" "$staging"
+rm -rf release/mac-arm64
+T3CODE_DESKTOP_UPDATE_REPOSITORY="$UPDATE_REPOSITORY" vp run dist:desktop:dir:arm64
+
+built_app="release/mac-arm64/${APP_NAME}.app"
+if [ ! -d "$built_app" ]; then
+  echo "Expected built app at $built_app" >&2
+  exit 1
+fi
 
 running() { [ "$(osascript -e "application id \"$APP_BUNDLE_ID\" is running")" = "true" ]; }
 if running; then
@@ -47,7 +54,7 @@ if running; then
 fi
 
 rm -rf "$APP_PATH"
-ditto "$staging/${APP_NAME}.app" "$APP_PATH"
+ditto "$built_app" "$APP_PATH"
 [ ! -d "$LEGACY_APP_PATH" ] || rm -rf "$LEGACY_APP_PATH"
 open "$APP_PATH"
-echo "Installed $(git rev-parse --short HEAD) to $APP_PATH from $zip"
+echo "Installed $(git rev-parse --short HEAD) to $APP_PATH from $built_app"

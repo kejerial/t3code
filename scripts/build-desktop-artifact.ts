@@ -1966,12 +1966,19 @@ const buildDesktopBundlesUnlocked = Effect.fn("buildDesktopBundlesUnlocked")(fun
     () =>
       Effect.gen(function* () {
         yield* updateReleasePackageVersions(appVersion, { rootDir: repoRoot });
+        // Desktop packaging strips `**/*.map`; skip generating web sourcemaps unless requested.
+        const webSourcemap = yield* Config.String("T3CODE_WEB_SOURCEMAP").pipe(
+          Config.withDefault("0"),
+        );
         // The compiler must stop reading the aligned manifests before restoration.
         yield* runCommand(
           ChildProcess.make(spawnCommand.command, spawnCommand.args, {
             cwd: repoRoot,
             shell: spawnCommand.shell,
-            env: { APP_VERSION: appVersion },
+            env: {
+              APP_VERSION: appVersion,
+              T3CODE_WEB_SOURCEMAP: webSourcemap,
+            },
             extendEnv: true,
           }),
           { label: "vp run build:desktop", verbose },
@@ -2588,7 +2595,15 @@ export const stageAppleSpeech = Effect.fn("stageAppleSpeech")(function* (input: 
   readonly verbose: boolean;
 }) {
   if (input.platform !== "mac") return;
+  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  // Build into the persistent native cache path so mtime checks avoid recompiling Swift on every stage.
+  const cachedBinaryPath = path.join(
+    input.repoRoot,
+    "native/apple-speech/build",
+    input.arch,
+    "t3-apple-speech",
+  );
   yield* runCommand(
     ChildProcess.make(
       "node",
@@ -2597,12 +2612,17 @@ export const stageAppleSpeech = Effect.fn("stageAppleSpeech")(function* (input: 
         "--arch",
         input.arch,
         "--output",
-        path.join(input.stageResourcesDir, "apple-speech", "t3-apple-speech"),
+        cachedBinaryPath,
       ],
       { cwd: input.repoRoot },
     ),
     { label: "build macOS Apple Speech helper", verbose: input.verbose },
   );
+  const destinationDir = path.join(input.stageResourcesDir, "apple-speech");
+  const destinationPath = path.join(destinationDir, "t3-apple-speech");
+  yield* fs.makeDirectory(destinationDir, { recursive: true });
+  yield* fs.copyFile(cachedBinaryPath, destinationPath);
+  yield* fs.chmod(destinationPath, 0o755);
 });
 
 const generateMacIconSet = Effect.fn("build-desktop-artifact.generateMacIconSet")(function* (
@@ -2617,22 +2637,28 @@ const generateMacIconSet = Effect.fn("build-desktop-artifact.generateMacIconSet"
   yield* fs.makeDirectory(iconsetDir, { recursive: true });
 
   const iconSizes = [16, 32, 128, 256, 512] as const;
-  for (const size of iconSizes) {
-    yield* runCommand(
-      ChildProcess.make(
-        {},
-      )`sips -z ${size} ${size} ${sourcePng} --out ${path.join(iconsetDir, `icon_${size}x${size}.png`)}`,
-      { label: `sips icon ${size}x${size}`, verbose },
-    );
+  const resizeJobs = iconSizes.flatMap((size) => [
+    {
+      dimension: size,
+      outPath: path.join(iconsetDir, `icon_${size}x${size}.png`),
+      label: `sips icon ${size}x${size}`,
+    },
+    {
+      dimension: size * 2,
+      outPath: path.join(iconsetDir, `icon_${size}x${size}@2x.png`),
+      label: `sips icon ${size}x${size}@2x`,
+    },
+  ]);
 
-    const retinaSize = size * 2;
-    yield* runCommand(
-      ChildProcess.make(
-        {},
-      )`sips -z ${retinaSize} ${retinaSize} ${sourcePng} --out ${path.join(iconsetDir, `icon_${size}x${size}@2x.png`)}`,
-      { label: `sips icon ${size}x${size}@2x`, verbose },
-    );
-  }
+  yield* Effect.forEach(
+    resizeJobs,
+    ({ dimension, outPath, label }) =>
+      runCommand(
+        ChildProcess.make({})`sips -z ${dimension} ${dimension} ${sourcePng} --out ${outPath}`,
+        { label, verbose },
+      ),
+    { concurrency: "unbounded" },
+  );
 
   yield* runCommand(ChildProcess.make({})`iconutil -c icns ${iconsetDir} -o ${targetIcns}`, {
     label: "iconutil icns",
@@ -2661,12 +2687,16 @@ const stageMacIcons = Effect.fn("build-desktop-artifact.stageMacIcons")(function
   const iconPngPath = path.join(stageResourcesDir, "icon.png");
   const iconIcnsPath = path.join(stageResourcesDir, "icon.icns");
 
-  yield* runCommand(ChildProcess.make({})`sips -z 512 512 ${sourcePng} --out ${iconPngPath}`, {
-    label: "sips mac icon",
-    verbose,
-  });
-
-  yield* generateMacIconSet(sourcePng, iconIcnsPath, tmpRoot, path, verbose);
+  yield* Effect.all(
+    [
+      runCommand(ChildProcess.make({})`sips -z 512 512 ${sourcePng} --out ${iconPngPath}`, {
+        label: "sips mac icon",
+        verbose,
+      }),
+      generateMacIconSet(sourcePng, iconIcnsPath, tmpRoot, path, verbose),
+    ],
+    { concurrency: "unbounded" },
+  );
 });
 
 export const stageDesktopDmgBackground = Effect.fn("stageDesktopDmgBackground")(function* (
@@ -2957,7 +2987,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           asarUnpack: [
             "**/node_modules/@transcribe-cpp/**/*.{dylib,so,so.*}",
             // Independent ZIP entries let the Mac updater reuse these assets across ASAR changes.
-            ...(platform === "mac"
+            ...(platform === "mac" && target !== "dir"
               ? ["apps/server/dist/client/assets/*.{otf,ttf,woff,woff2,glb}", ...officeUnpack]
               : []),
           ],
@@ -4070,69 +4100,84 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   }
 
   yield* Effect.log("[desktop-artifact] Staging release app...");
-  yield* fs.copy(distDirs.desktopDist, path.join(stageAppDir, "apps/desktop/dist-electron"));
-  yield* fs.copy(distDirs.desktopResources, stageResourcesDir);
-  if (options.platform === "linux") {
-    const extensionDir = path.join(stageAppDir, "apps/desktop/gnome-extension");
-    yield* fs.makeDirectory(extensionDir, { recursive: true });
-    for (const file of gnomeCaptureBundle.files) {
-      yield* fs.copyFile(
-        path.join(repoRoot, "apps/desktop/gnome-extension", file),
-        path.join(extensionDir, file),
-      );
-    }
-  }
-  if (options.platform === "mac" && options.target === "dmg") {
-    yield* stageDesktopDmgBackground(
-      stageResourcesDir,
-      resolveDesktopUpdateChannel(appVersion),
-      options.verbose,
-    );
-  }
-  if (options.platform !== "win") {
-    yield* fs.copy(distDirs.serverDist, path.join(stageAppDir, "apps/server/dist"));
-  }
-  yield* stageResourceMonitor({
-    repoRoot,
-    stageResourcesDir,
-    platform: options.platform,
-    arch: options.arch,
-    verbose: options.verbose,
-  });
-  if (options.platform === "linux") {
-    for (const backend of ["kde", "hyprland"] as const)
-      yield* stageLinuxCaptureHelper({
-        backend,
+  yield* Effect.all(
+    [
+      fs.copy(distDirs.desktopDist, path.join(stageAppDir, "apps/desktop/dist-electron")),
+      fs.copy(distDirs.desktopResources, stageResourcesDir),
+    ],
+    { concurrency: "unbounded" },
+  );
+  yield* Effect.all(
+    [
+      options.platform === "linux"
+        ? Effect.gen(function* () {
+            const extensionDir = path.join(stageAppDir, "apps/desktop/gnome-extension");
+            yield* fs.makeDirectory(extensionDir, { recursive: true });
+            for (const file of gnomeCaptureBundle.files) {
+              yield* fs.copyFile(
+                path.join(repoRoot, "apps/desktop/gnome-extension", file),
+                path.join(extensionDir, file),
+              );
+            }
+          })
+        : Effect.void,
+      options.platform === "mac" && options.target === "dmg"
+        ? stageDesktopDmgBackground(
+            stageResourcesDir,
+            resolveDesktopUpdateChannel(appVersion),
+            options.verbose,
+          )
+        : Effect.void,
+      options.platform !== "win"
+        ? fs.copy(distDirs.serverDist, path.join(stageAppDir, "apps/server/dist"))
+        : Effect.void,
+      stageResourceMonitor({
         repoRoot,
         stageResourcesDir,
+        platform: options.platform,
         arch: options.arch,
         verbose: options.verbose,
-      });
-  }
-  yield* stageBrowserSecret({
-    repoRoot,
-    stageResourcesDir,
-    platform: options.platform,
-    arch: options.arch,
-    verbose: options.verbose,
-  });
-  yield* stageAppleSpeech({
-    repoRoot,
-    stageResourcesDir,
-    platform: options.platform,
-    arch: options.arch,
-    verbose: options.verbose,
-  });
-
-  yield* assertPlatformBuildResources(
-    options.platform,
-    stageResourcesDir,
-    {
-      macIconPng: path.join(repoRoot, iconAssets.macIconPng),
-      linuxIconPng: path.join(repoRoot, iconAssets.linuxIconPng),
-      windowsIconIco: path.join(repoRoot, iconAssets.windowsIconIco),
-    },
-    options.verbose,
+      }),
+      options.platform === "linux"
+        ? Effect.forEach(
+            ["kde", "hyprland"] as const,
+            (backend) =>
+              stageLinuxCaptureHelper({
+                backend,
+                repoRoot,
+                stageResourcesDir,
+                arch: options.arch,
+                verbose: options.verbose,
+              }),
+            { concurrency: "unbounded" },
+          )
+        : Effect.void,
+      stageBrowserSecret({
+        repoRoot,
+        stageResourcesDir,
+        platform: options.platform,
+        arch: options.arch,
+        verbose: options.verbose,
+      }),
+      stageAppleSpeech({
+        repoRoot,
+        stageResourcesDir,
+        platform: options.platform,
+        arch: options.arch,
+        verbose: options.verbose,
+      }),
+      assertPlatformBuildResources(
+        options.platform,
+        stageResourcesDir,
+        {
+          macIconPng: path.join(repoRoot, iconAssets.macIconPng),
+          linuxIconPng: path.join(repoRoot, iconAssets.linuxIconPng),
+          windowsIconIco: path.join(repoRoot, iconAssets.windowsIconIco),
+        },
+        options.verbose,
+      ),
+    ],
+    { concurrency: "unbounded" },
   );
 
   // electron-builder is filtering out stageResourcesDir directory in the AppImage for production
@@ -4226,7 +4271,9 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
         : undefined,
       bundlesWslRuntime({ platform: options.platform, runtimeArchivePath: options.wslRuntime }),
       options.arch,
-      options.platform === "mac" ? yield* macOfficeUnpackPatterns(repoRoot, stageAppDir) : [],
+      options.platform === "mac" && options.target !== "dir"
+        ? yield* macOfficeUnpackPatterns(repoRoot, stageAppDir)
+        : [],
     ),
     dependencies: stageDependencies,
     devDependencies: {
