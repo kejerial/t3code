@@ -1,7 +1,9 @@
 import {
   type EnvironmentId,
   type HostPressure,
+  type HostPressureAgent,
   HostPressureKind,
+  type HostResourcesSnapshot,
   hostPressureWarningKinds,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -177,4 +179,129 @@ export function hideHostPressure(
     ),
     ...added,
   ];
+}
+
+export interface EnvironmentMemoryInput {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly resources: HostResourcesSnapshot | null;
+  readonly pressure: HostPressure | undefined;
+  readonly loading: boolean;
+}
+
+export interface EnvironmentMemorySummary {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly loading: boolean;
+  readonly sessionBytes: number | null;
+  readonly sessionCount: number | null;
+  readonly topAgents: ReadonlyArray<HostPressureAgent>;
+  readonly hostUsedBytes: number | null;
+  readonly hostTotalBytes: number | null;
+}
+
+export interface CombinedMemorySummary {
+  readonly environments: ReadonlyArray<EnvironmentMemorySummary>;
+  readonly totalSessionBytes: number | null;
+  readonly totalSessionCount: number;
+  readonly anyLoading: boolean;
+}
+
+export function summarizeEnvironmentMemory(
+  inputs: ReadonlyArray<EnvironmentMemoryInput>,
+): CombinedMemorySummary {
+  const summaries = inputs.map((input): EnvironmentMemorySummary => {
+    const agentMemory = input.resources?.agentMemory;
+    let sessionBytes: number | null = null;
+    let sessionCount: number | null = null;
+    let topAgents: ReadonlyArray<HostPressureAgent> = [];
+
+    if (agentMemory !== undefined && agentMemory !== null) {
+      sessionBytes = agentMemory.totalBytes;
+      sessionCount = agentMemory.agentCount;
+      topAgents = agentMemory.topAgents;
+    } else if (
+      input.pressure?.macOSMemory !== undefined &&
+      input.pressure.macOSMemory !== null &&
+      input.pressure.macOSMemory.agentBytes !== null
+    ) {
+      sessionBytes = input.pressure.macOSMemory.agentBytes;
+      sessionCount = input.pressure.heaviestAgents.length;
+      topAgents = input.pressure.heaviestAgents;
+    } else if (
+      input.pressure !== undefined &&
+      input.pressure.memory !== "none" &&
+      input.pressure.heaviestAgents.length > 0
+    ) {
+      sessionBytes = input.pressure.heaviestAgents.reduce(
+        (sum, agent) => sum + agent.memoryBytes,
+        0,
+      );
+      sessionCount = input.pressure.heaviestAgents.length;
+      topAgents = input.pressure.heaviestAgents;
+    }
+
+    const hostTotalBytes = input.resources ? input.resources.totalMemoryBytes : null;
+    const hostUsedBytes = input.resources
+      ? Math.max(0, input.resources.totalMemoryBytes - input.resources.availableMemoryBytes)
+      : null;
+
+    return {
+      environmentId: input.environmentId,
+      label: input.label,
+      loading: input.loading,
+      sessionBytes,
+      sessionCount,
+      topAgents,
+      hostUsedBytes,
+      hostTotalBytes,
+    };
+  });
+
+  const ordered =
+    summaries.length <= 1
+      ? summaries
+      : [...summaries].sort(
+          (left, right) => (right.sessionBytes ?? -1) - (left.sessionBytes ?? -1),
+        );
+
+  let totalSessionBytes: number | null = null;
+  let totalSessionCount = 0;
+  for (const entry of ordered) {
+    if (entry.sessionBytes !== null) {
+      totalSessionBytes = (totalSessionBytes ?? 0) + entry.sessionBytes;
+    }
+    if (entry.sessionCount !== null) {
+      totalSessionCount += entry.sessionCount;
+    }
+  }
+
+  return {
+    environments: ordered,
+    totalSessionBytes,
+    totalSessionCount,
+    anyLoading: inputs.some((entry) => entry.loading),
+  };
+}
+
+export function memoryUsageTitle(machineName: string | null) {
+  return machineName === null ? msg("Memory usage") : msg`${{ name: machineName }} memory`;
+}
+
+export function memoryUsageSummaryText(
+  sessionBytes: number | null,
+  hostUsedBytes: number | null,
+  hostTotalBytes: number | null,
+  formatBytes: (bytes: number) => string,
+) {
+  if (sessionBytes !== null && hostUsedBytes !== null && hostTotalBytes !== null) {
+    return msg`Sessions use ${{ usage: formatBytes(sessionBytes) }} (${{ used: formatBytes(hostUsedBytes) }} of ${{ total: formatBytes(hostTotalBytes) }} system RAM).`;
+  }
+  if (sessionBytes !== null) {
+    return msg`Sessions use ${{ usage: formatBytes(sessionBytes) }}.`;
+  }
+  if (hostUsedBytes !== null && hostTotalBytes !== null) {
+    return msg`${{ used: formatBytes(hostUsedBytes) }} of ${{ total: formatBytes(hostTotalBytes) }} system RAM used. Per-session breakdown is unavailable on this machine.`;
+  }
+  return msg("Per-session memory breakdown is unavailable on this machine.");
 }

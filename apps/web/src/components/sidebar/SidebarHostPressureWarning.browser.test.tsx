@@ -1,4 +1,11 @@
-import { CALM_HOST_PRESSURE, EnvironmentId, type HostPressure, ThreadId } from "@t3tools/contracts";
+import {
+  CALM_HOST_PRESSURE,
+  EnvironmentId,
+  type HostPressure,
+  type HostResourcesSnapshot,
+  ThreadId,
+} from "@t3tools/contracts";
+import { Atom, AsyncResult } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -16,12 +23,27 @@ type Machine = {
 };
 const state = vi.hoisted(() => ({
   configs: new Map<string, Machine>(),
+  resources: new Map<string, HostResourcesSnapshot>(),
   disconnected: new Set<string>(),
   presentationsAtom: Symbol("presentationsAtom"),
   hostPressureAtom: Symbol("hostPressureAtom"),
   shell: null as object | null,
   openHandoff: vi.fn(),
 }));
+vi.mock("../../state/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../state/server")>();
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      hostResources: ({ environmentId }: { readonly environmentId: string }) =>
+        Atom.make(() => {
+          const snapshot = state.resources.get(environmentId);
+          return snapshot ? AsyncResult.success(snapshot) : AsyncResult.initial(true);
+        }),
+    },
+  };
+});
 vi.mock("../../state/presentation", () => ({
   environmentPresentations: { presentationsAtom: state.presentationsAtom },
   environmentHostPressureAtom: state.hostPressureAtom,
@@ -48,7 +70,7 @@ vi.mock("@effect/atom-react", async (importOriginal) => {
 });
 vi.mock("../../state/entities", () => ({
   useServerConfigs: () => state.configs,
-  useQuietThreadShell: () => state.shell,
+  useQuietThreadShell: (ref: unknown) => (ref === null ? null : state.shell),
 }));
 vi.mock("../../state/threadHandoff", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -65,6 +87,7 @@ vi.mock("../chat/useForceStopThread", () => ({
 
 function setup(machines: Record<string, Partial<HostPressure>>, disconnected: string[] = []) {
   state.disconnected = new Set(disconnected);
+  state.resources = new Map();
   state.configs = new Map(
     Object.entries(machines).map(([label, pressure]) => [
       EnvironmentId.make(label),
@@ -166,5 +189,44 @@ describe("SidebarHostPressureWarning", () => {
     await expect
       .element(page.getByRole("button", { name: "Move", exact: true }))
       .not.toBeInTheDocument();
+  });
+
+  it("always shows a memory button when calm and lists total session usage and top sources", async () => {
+    using _shell = { [Symbol.dispose]: () => (state.shell = null) };
+    state.shell = { ...idleShell, source: {} };
+    setup({ cups: {} });
+    state.resources.set("cups", {
+      sampledAt: 1,
+      cpuUtilization: 0.1,
+      cpuCount: 8,
+      availableMemoryBytes: 8 * 1024 ** 3,
+      totalMemoryBytes: 32 * 1024 ** 3,
+      agentMemory: {
+        totalBytes: 3 * 1024 ** 3,
+        agentCount: 2,
+        topAgents: [
+          {
+            threadId: ThreadId.make("cups-thread"),
+            agent: "claude",
+            memoryBytes: 2 * 1024 ** 3,
+            cpuCores: null,
+          },
+          {
+            threadId: null,
+            agent: "codex",
+            memoryBytes: 1 * 1024 ** 3,
+            cpuCores: null,
+          },
+        ],
+      },
+    });
+    await using screen = await render(<SidebarProvider>{warning}</SidebarProvider>);
+    const trigger = screen.getByRole("button", { name: "Memory usage" });
+    await expect.element(trigger).toBeVisible();
+    await trigger.click();
+    await expect.element(page.getByRole("heading", { name: "cups memory" })).toBeVisible();
+    await expect.element(page.getByText(/Sessions use 3\.00 GB/)).toBeVisible();
+    await expect.element(page.getByText("Big build")).toBeVisible();
+    await expect.element(page.getByText("codex (shared)")).toBeVisible();
   });
 });

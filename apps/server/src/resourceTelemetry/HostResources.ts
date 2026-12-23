@@ -2,6 +2,7 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import type {
+  HostAgentMemorySnapshot,
   HostDiskSnapshot,
   HostPressure,
   HostPressureAgent,
@@ -329,6 +330,7 @@ const MAC_MEMORY_WARNING_BYTES = 8 * 1024 ** 3;
 const EPISODE_GAP_MS = 30_000;
 const MAX_UNREAD_PRESSURE_SAMPLES = 6;
 const HEAVIEST_AGENT_COUNT = 3;
+const MAX_REPORTED_AGENT_MEMORY_SOURCES = 8;
 const CPU_SAMPLE_MAX_AGE_MS = 30_000;
 // Below a quarter core is idle noise (keepalives, epoll wakeups), not CPU overload.
 const MIN_REPORTED_CPU_CORES = 0.25;
@@ -364,6 +366,19 @@ function heaviestAgents(
       memoryBytes: roundCoarsely(agent.memoryBytes),
       cpuCores: agent.cpuCores === null ? null : roundCores(agent.cpuCores),
     }));
+}
+
+function summarizeAgentMemory(agents: ReadonlyArray<HostPressureAgent>): HostAgentMemorySnapshot {
+  const active = agents.filter((agent) => agent.memoryBytes > 0);
+  const totalBytes = active.reduce((sum, agent) => sum + agent.memoryBytes, 0);
+  const topAgents = active
+    .toSorted((left, right) => right.memoryBytes - left.memoryBytes)
+    .slice(0, MAX_REPORTED_AGENT_MEMORY_SOURCES);
+  return {
+    totalBytes,
+    agentCount: active.length,
+    topAgents,
+  };
 }
 
 const CGROUP_ROOT = "/sys/fs/cgroup";
@@ -1307,6 +1322,36 @@ const make = Effect.fn("makeHostResources")(function* () {
     } satisfies HostPressure;
   });
 
+  const sampleAgentMemory = Effect.fnUntraced(function* (
+    linuxAgents: AgentScope.AgentControlGroups | undefined,
+  ): Effect.fn.Return<HostAgentMemorySnapshot | null> {
+    if (platform === "darwin") {
+      const roots = agentScope.processes?.roots;
+      if (roots === undefined || nativeTelemetry.processFootprints === undefined) return null;
+      if (roots.size === 0) return { totalBytes: 0, agentCount: 0, topAgents: [] };
+      const footprints = yield* nativeTelemetry.processFootprints.pipe(Effect.option);
+      if (footprints._tag === "None") return null;
+      return summarizeAgentMemory(macAgentUsage(roots, footprints.value));
+    }
+    if (platform === "linux") {
+      if (linuxAgents === undefined) return null;
+      if (linuxAgents.scopes.length === 0) return { totalBytes: 0, agentCount: 0, topAgents: [] };
+      const root = yield* cgroupRoot;
+      const entries = yield* Effect.forEach(linuxAgents.scopes, (scope) =>
+        readFile(`${root}${scope.path}/memory.current`).pipe(
+          Effect.map((text): HostPressureAgent => ({
+            threadId: scope.threadId === undefined ? null : ThreadId.make(scope.threadId),
+            agent: scope.agent,
+            memoryBytes: Number(text.trim()) || 0,
+            cpuCores: null,
+          })),
+        ),
+      );
+      return summarizeAgentMemory(entries);
+    }
+    return null;
+  });
+
   const sample = Effect.fn("HostResources.sample")(function* () {
     const cgroup = yield* serverCgroup;
     const previousCpu = yield* readServerCpu(cgroup);
@@ -1354,9 +1399,11 @@ const make = Effect.fn("makeHostResources")(function* () {
       availableMemoryBytes = darwinAvailableMemory(output) ?? availableMemoryBytes;
     }
     // Agents in a slice outside the server's cgroup use host memory, not the server's memory.max.
-    const agents = cgroup ? yield* agentScope.controlGroups : undefined;
+    const agents = platform === "linux" ? yield* agentScope.controlGroups : undefined;
     const agentsOutsideServer =
-      agents !== undefined && !`${yield* cgroupRoot}${agents.slice}/`.startsWith(`${cgroup}/`);
+      cgroup !== null &&
+      agents !== undefined &&
+      !`${yield* cgroupRoot}${agents.slice}/`.startsWith(`${cgroup}/`);
     const memoryMax =
       cgroup && !agentsOutsideServer
         ? cgroupNumber(yield* readFile(`${cgroup}/memory.max`), /^(\d+)$/m)
@@ -1376,7 +1423,10 @@ const make = Effect.fn("makeHostResources")(function* () {
         memoryMax - (memoryCurrent - reclaimable),
       );
     }
-    const { disk, disks } = yield* sampleDisks;
+    const [{ disk, disks }, agentMemory] = yield* Effect.all(
+      [sampleDisks, sampleAgentMemory(agents)],
+      { concurrency: "unbounded" },
+    );
     return {
       sampledAt: DateTime.toEpochMillis(yield* DateTime.now),
       cpuUtilization,
@@ -1386,6 +1436,7 @@ const make = Effect.fn("makeHostResources")(function* () {
       diskFreeBytes: disk?.free ?? null,
       diskTotalBytes: disk?.total ?? null,
       ...(disks.length > 0 ? { disks } : {}),
+      agentMemory,
     };
   });
 
