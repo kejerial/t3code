@@ -1456,6 +1456,18 @@ const WorkflowSkippedRunsKept = Schema.Int.check(
   Schema.isBetween({ minimum: 0, maximum: MAX_WORKFLOW_SKIPPED_RUNS_KEPT }),
 );
 
+export const DEFAULT_SESSION_ROLLOVER_RUN_THRESHOLD = 35;
+export const MAX_SESSION_ROLLOVER_RUN_THRESHOLD = 500;
+const SessionRolloverRunThreshold = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: MAX_SESSION_ROLLOVER_RUN_THRESHOLD }),
+);
+
+export const DEFAULT_SESSION_ROLLOVER_COMPACTION_THRESHOLD = 2;
+export const MAX_SESSION_ROLLOVER_COMPACTION_THRESHOLD = 50;
+const SessionRolloverCompactionThreshold = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: MAX_SESSION_ROLLOVER_COMPACTION_THRESHOLD }),
+);
+
 const UsageHistoryRetentionDays = Schema.Union([
   Schema.Int.check(Schema.isGreaterThan(0)),
   Schema.Literal("unlimited"),
@@ -1628,6 +1640,16 @@ export const ServerSettings = Schema.Struct({
   /** Beta: harnesses compact a thread's context beside the turn. Codex threads follow a change at their next turn. */
   backgroundCompactionEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
+  ),
+  /** Beta: roll long top-level threads over into a fresh thread on the user's next message. */
+  sessionRolloverEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Executed runs before a top-level thread rolls over on the next user message. */
+  sessionRolloverRunThreshold: SessionRolloverRunThreshold.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SESSION_ROLLOVER_RUN_THRESHOLD)),
+  ),
+  /** Completed compactions before a top-level thread rolls over on the next user message. */
+  sessionRolloverCompactionThreshold: SessionRolloverCompactionThreshold.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_SESSION_ROLLOVER_COMPACTION_THRESHOLD)),
   ),
   /** Beta: agents reach HTTP MCP servers T3 signed in to through T3, which adds the sign-in. */
   mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -2403,6 +2425,9 @@ export const ServerSettingsPatch = Schema.Struct({
   workflowSkippedRunsKept: Schema.optionalKey(WorkflowSkippedRunsKept),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
+  sessionRolloverEnabled: Schema.optionalKey(Schema.Boolean),
+  sessionRolloverRunThreshold: Schema.optionalKey(SessionRolloverRunThreshold),
+  sessionRolloverCompactionThreshold: Schema.optionalKey(SessionRolloverCompactionThreshold),
   mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
   dismissedMcpSignIns: Schema.optionalKey(Schema.Array(Schema.String)),
   disabledAgentMcpServers: Schema.optionalKey(Schema.Array(Schema.String)),
