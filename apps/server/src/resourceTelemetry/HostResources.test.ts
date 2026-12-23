@@ -1238,4 +1238,116 @@ describe("HostResources pressure on macOS", () => {
       ]);
     }).pipe(Effect.provide(layerDarwin({ memoryPressureLevel: answersOnce(4) }))),
   );
+
+  it.effect("reports total and top agent memory on demand on macOS", () => {
+    const roots = new Map([
+      [10, { agent: "claude", threadId: "thread-a", registeredAt: 2_000 }],
+      [20, { agent: "codex", threadId: undefined, registeredAt: 2_000 }],
+    ]);
+    return Effect.gen(function* () {
+      const hostResources = yield* HostResources.HostResources;
+      const fiber = yield* Effect.forkChild(hostResources.read);
+      yield* TestClock.adjust("200 millis");
+      const snapshot = yield* Fiber.join(fiber);
+      expect(snapshot.agentMemory).toEqual({
+        totalBytes: 750 * 1024 * 1024,
+        agentCount: 2,
+        topAgents: [
+          { agent: "claude", threadId: "thread-a", memoryBytes: 500 * 1024 * 1024, cpuCores: null },
+          { agent: "codex", threadId: null, memoryBytes: 250 * 1024 * 1024, cpuCores: null },
+        ],
+      });
+    }).pipe(
+      Effect.provide(
+        HostResources.layer.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              NativeTelemetryClient.layerTest({
+                processFootprints: Effect.succeed([
+                  {
+                    pid: 10,
+                    ppid: 1,
+                    name: "claude",
+                    startTimeMicros: 1_000_000,
+                    footprintBytes: 300 * 1024 * 1024,
+                  },
+                  {
+                    pid: 11,
+                    ppid: 10,
+                    name: "node",
+                    startTimeMicros: 1_500_000,
+                    footprintBytes: 200 * 1024 * 1024,
+                  },
+                  {
+                    pid: 20,
+                    ppid: 1,
+                    name: "codex",
+                    startTimeMicros: 1_000_000,
+                    footprintBytes: 250 * 1024 * 1024,
+                  },
+                ]),
+              }),
+              Layer.succeed(AgentScope.AgentScope, {
+                ...AgentScope.AgentScope.defaultValue(),
+                processes: { roots, register: () => () => {} },
+              }),
+              Layer.succeed(HostProcess.Platform, "darwin"),
+              makeHostProbes().layer,
+              FileSystem.layerNoop({}),
+              layerConfig,
+              Layer.succeed(
+                ChildProcessSpawner.ChildProcessSpawner,
+                ChildProcessSpawner.make(() => Effect.fail("vm_stat unavailable" as never)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  });
+
+  it.effect("reports total and top agent memory on demand on Linux cgroups", () =>
+    Effect.gen(function* () {
+      const snapshot = yield* read;
+      expect(snapshot.agentMemory).toEqual({
+        totalBytes: 600 * 1024 * 1024,
+        agentCount: 2,
+        topAgents: [
+          { agent: "claude", threadId: "thread-1", memoryBytes: 400 * 1024 * 1024, cpuCores: null },
+          { agent: "codex", threadId: null, memoryBytes: 200 * 1024 * 1024, cpuCores: null },
+        ],
+      });
+    }).pipe(
+      Effect.provide(
+        linuxHost({
+          ...unlimitedCgroup,
+          "/sys/fs/cgroup/t3-agents.slice/claude-1.scope/memory.current": [
+            `${400 * 1024 * 1024}\n`,
+          ],
+          "/sys/fs/cgroup/t3-agents.slice/codex.scope/memory.current": [`${200 * 1024 * 1024}\n`],
+        }).pipe(
+          Layer.provide(
+            Layer.succeed(AgentScope.AgentScope, {
+              ...AgentScope.AgentScope.defaultValue(),
+              controlGroups: Effect.succeed({
+                slice: "/t3-agents.slice",
+                scopes: [
+                  {
+                    path: "/t3-agents.slice/codex.scope",
+                    threadId: undefined,
+                    agent: "codex",
+                  },
+                  {
+                    path: "/t3-agents.slice/claude-1.scope",
+                    threadId: "thread-1",
+                    agent: "claude",
+                  },
+                ],
+              }),
+            }),
+          ),
+        ),
+      ),
+    ),
+  );
 });

@@ -132,6 +132,16 @@ export const HostDiskSnapshot = Schema.Struct({
 });
 export type HostDiskSnapshot = typeof HostDiskSnapshot.Type;
 
+export const HostAgentMemorySnapshot = Schema.Struct({
+  /** Total memory currently used by tracked local agents and their tool trees. */
+  totalBytes: NonNegativeInt,
+  /** Number of active tracked agents/sessions included in `totalBytes`. */
+  agentCount: NonNegativeInt,
+  /** Largest active agents sorted descending by `memoryBytes`. */
+  topAgents: Schema.Array(HostPressureAgent),
+});
+export type HostAgentMemorySnapshot = typeof HostAgentMemorySnapshot.Type;
+
 export const HostResourcesSnapshot = Schema.Struct({
   sampledAt: NonNegativeInt,
   cpuUtilization: Schema.NullOr(Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
@@ -143,6 +153,8 @@ export const HostResourcesSnapshot = Schema.Struct({
   diskTotalBytes: Schema.optionalKey(Schema.NullOr(NonNegativeInt)),
   /** Mounted local storage volumes on the host; absent from older servers or when unreadable. */
   disks: Schema.optionalKey(Schema.Array(HostDiskSnapshot)),
+  /** Live memory usage of tracked local agents; null when unavailable on this host, absent from older servers. */
+  agentMemory: Schema.optionalKey(Schema.NullOr(HostAgentMemorySnapshot)),
 });
 export type HostResourcesSnapshot = typeof HostResourcesSnapshot.Type;
 

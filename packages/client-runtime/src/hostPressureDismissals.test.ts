@@ -3,11 +3,16 @@ import {
   CALM_HOST_PRESSURE,
   EnvironmentId,
   type HostPressure,
+  ThreadId,
   severeHostPressureKinds,
 } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { hideHostPressure, shownHostPressureKinds } from "./hostPressureDismissals.ts";
+import {
+  hideHostPressure,
+  shownHostPressureKinds,
+  summarizeEnvironmentMemory,
+} from "./hostPressureDismissals.ts";
 
 const studio = EnvironmentId.make("studio");
 const HOUR = 60 * 60 * 1000;
@@ -56,5 +61,62 @@ describe("host pressure dismissals", () => {
       severeSince: { cpu: 1_000, disk: 6_000 },
     });
     expect(shownHostPressureKinds(hidden, alsoFull, 7_000)).toEqual(["disk"]);
+  });
+
+  it("summarizes live agent memory across environments sorted heaviest first", () => {
+    const laptop = EnvironmentId.make("laptop");
+    const summary = summarizeEnvironmentMemory([
+      {
+        environmentId: studio,
+        label: "Studio",
+        loading: false,
+        pressure: undefined,
+        resources: {
+          sampledAt: 1,
+          cpuUtilization: 0.1,
+          cpuCount: 8,
+          availableMemoryBytes: 8_000,
+          totalMemoryBytes: 16_000,
+          agentMemory: {
+            totalBytes: 500,
+            agentCount: 1,
+            topAgents: [
+              { threadId: ThreadId.make("t1"), agent: "claude", memoryBytes: 500, cpuCores: null },
+            ],
+          },
+        },
+      },
+      {
+        environmentId: laptop,
+        label: "Laptop",
+        loading: false,
+        pressure: undefined,
+        resources: {
+          sampledAt: 1,
+          cpuUtilization: 0.2,
+          cpuCount: 8,
+          availableMemoryBytes: 4_000,
+          totalMemoryBytes: 16_000,
+          agentMemory: {
+            totalBytes: 2_000,
+            agentCount: 2,
+            topAgents: [
+              {
+                threadId: ThreadId.make("t2"),
+                agent: "claude",
+                memoryBytes: 1_500,
+                cpuCores: null,
+              },
+              { threadId: null, agent: "codex", memoryBytes: 500, cpuCores: null },
+            ],
+          },
+        },
+      },
+    ]);
+
+    expect(summary.totalSessionBytes).toBe(2_500);
+    expect(summary.totalSessionCount).toBe(3);
+    expect(summary.environments.map((entry) => entry.label)).toEqual(["Laptop", "Studio"]);
+    expect(summary.environments[0]?.hostUsedBytes).toBe(12_000);
   });
 });

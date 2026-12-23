@@ -238,6 +238,25 @@
     ["usage"],
     ". macOS może wliczać tę pamięć do zużycia T3 Code."
   ],
+  "ab455246add845d4": "Memory usage",
+  "4dac1dc716e1ec61": [["name"], " memory"],
+  "71dd5cf7c8d66e19": [
+    "Sessions use ",
+    ["usage"],
+    " (",
+    ["used"],
+    " of ",
+    ["total"],
+    " system RAM)."
+  ],
+  "548a1e7c3c07a5ed": ["Sessions use ", ["usage"], "."],
+  "f7ff178fcbd4adab": [
+    ["used"],
+    " of ",
+    ["total"],
+    " system RAM used. Per-session breakdown is unavailable on this machine."
+  ],
+  "72599910069242eb": "Per-session memory breakdown is unavailable on this machine.",
   "cd1f04ec5213bc69": ["zamknął to jako ", ["reason"]],
   "37e7b53aa3d58048": "zamknął to",
   "1dde5015333c008e": "ponownie otworzył to",
@@ -23729,6 +23748,8 @@
   "975137f883225ea8": "Tylko foldery można dodawać jako projekty",
   "b1334089f58d4000": "Upuść pliki na wątek, aby je załączyć.",
   "ba96aa0a018ba351": "Upuść foldery, aby dodać projekty",
+  "cbf2cd27eff736c3": "Refresh memory usage",
+  "71eb8f50abc59b3a": ["Sessions use ", ["usage"], " across connected machines."],
   "8331636ba4228be0": [["agent"], " (współdzielony)"],
   "c153f5c952ec25fd": [
     [
@@ -23809,6 +23830,9 @@
   "4845d80ee1fe19a3": "Do ustąpienia problemu",
   "8ecce321b138f497": "Na 1 godzinę",
   "ade891d044b9530c": "Do jutra",
+  "de68705962aecae1": "Measuring memory...",
+  "4066bc30ff4747a0": "Per-session memory breakdown is unavailable.",
+  "cf8063f26855874a": "No active agent sessions.",
   "7737f15cc36390b8": ", potrzebuje Ciebie",
   "47b0ec14afc8d78e": ", niepowodzenie",
   "d65c42826207b5ea": ", gotowe",

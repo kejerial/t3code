@@ -1,8 +1,9 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { hostReportsMoveBlockers, threadCanMoveNow } from "@t3tools/client-runtime/state/peerLinks";
 import {
   canHideHostPressureUntilClear,
+  type EnvironmentMemorySummary,
   type HostPressureHide,
   HostPressureDismissals,
   hideHostPressure,
@@ -10,7 +11,10 @@ import {
   hostPressureSummary,
   hostPressureTitle,
   macOSMemoryMessage,
+  memoryUsageSummaryText,
+  memoryUsageTitle,
   shownHostPressureKinds,
+  summarizeEnvironmentMemory,
 } from "@t3tools/client-runtime/host-pressure-dismissals";
 import {
   type EnvironmentId,
@@ -18,18 +22,28 @@ import {
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
+  type HostResourcesSnapshot,
   hostPressureRanking,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
+import { Atom } from "effect/reactivity";
 import { T, useGT, useMessages, plural, part } from "gt-react";
-import { CalendarClockIcon, CircleCheckIcon, ClockIcon, TriangleAlertIcon } from "lucide-react";
-import { memo, useId } from "react";
+import {
+  CalendarClockIcon,
+  CircleCheckIcon,
+  ClockIcon,
+  MemoryStickIcon,
+  RefreshCwIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
+import { memo, useContext, useId, useState } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { formatBytes } from "../../lib/formatBytes";
 import { useQuietThreadShell, useServerConfigs } from "../../state/entities";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
+import { serverEnvironment } from "../../state/server";
 import { canMoveThreadsAtom, openThreadHandoffDialog } from "../../state/threadHandoff";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { useForceStopThread } from "../chat/useForceStopThread";
@@ -39,6 +53,11 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
 
 type GT = ReturnType<typeof useGT>;
+type ConnectedEnvironment = {
+  readonly environmentId: EnvironmentId;
+  readonly label: string;
+  readonly pressure: HostPressure | undefined;
+};
 type Strained = {
   readonly environmentId: EnvironmentId;
   readonly label: string;
@@ -49,38 +68,93 @@ type Strained = {
 
 const DISMISSALS_KEY = "t3code:host-pressure-dismissals";
 
+const hostResourcesBatchAtom = Atom.family((environmentIdsKey: string) =>
+  Atom.make((get) => {
+    const ids = environmentIdsKey === "" ? [] : (environmentIdsKey.split("\n") as EnvironmentId[]);
+    return new Map<
+      EnvironmentId,
+      { readonly resources: HostResourcesSnapshot | null; readonly loading: boolean }
+    >(
+      ids.map((environmentId) => {
+        const result = get(serverEnvironment.hostResources({ environmentId, input: {} }));
+        return [
+          environmentId,
+          {
+            resources: result._tag === "Success" ? result.value : null,
+            loading: result._tag === "Initial" || result.waiting,
+          },
+        ] as const;
+      }),
+    );
+  }),
+);
+
 export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarning() {
+  const gt = useGT();
   const m = useMessages();
   const dismissLabelId = useId();
+  const registry = useContext(RegistryContext);
   const configs = useServerConfigs();
   const pressures = useAtomValue(environmentHostPressureAtom);
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const [dismissals, setDismissals] = useLocalStorage(DISMISSALS_KEY, [], HostPressureDismissals);
+  const [open, setOpen] = useState(false);
   // A timed hide ends on the minute it is due.
   const now = Date.parse(`${useNowMinute()}:00Z`);
-  const strained = [...configs].flatMap(([environmentId, config]): ReadonlyArray<Strained> => {
-    const pressure = pressures.get(environmentId);
+
+  const connected: Array<ConnectedEnvironment> = [];
+  const strained: Array<Strained> = [];
+  for (const [environmentId, config] of configs) {
     // A disconnected machine's last sample is stale, not a current warning.
-    const connected = presentations.get(environmentId)?.connection.phase === "connected";
-    if (!connected || pressure === undefined) return [];
+    const isConnected = presentations.get(environmentId)?.connection.phase === "connected";
+    if (!isConnected) continue;
+    const pressure = pressures.get(environmentId);
+    connected.push({ environmentId, label: config.environment.label, pressure });
+    if (pressure === undefined) continue;
     const kinds = shownHostPressureKinds(dismissals, { environmentId, pressure }, now);
-    return kinds.length > 0
-      ? [{ environmentId, label: config.environment.label, pressure, kinds }]
-      : [];
-  });
+    if (kinds.length > 0) {
+      strained.push({ environmentId, label: config.environment.label, pressure, kinds });
+    }
+  }
+
+  if (connected.length === 0) return null;
+
+  const hasWarning = strained.length > 0;
   const only = strained.length === 1 ? strained[0]! : null;
-  if (strained.length === 0) return null;
   // One icon in the footer utility row, so warnings never shift the thread list above.
-  const fullTitle = m(
-    only === null ? hostPressureSummary(strained) : hostPressureTitle(only.kinds[0]!, only.label),
-  );
+  const fullTitle = hasWarning
+    ? m(
+        only === null
+          ? hostPressureSummary(strained)
+          : hostPressureTitle(only.kinds[0]!, only.label),
+      )
+    : gt`Memory usage`;
+
+  const refreshResources = () => {
+    for (const entry of connected) {
+      registry.refresh(
+        serverEnvironment.hostResources({ environmentId: entry.environmentId, input: {} }),
+      );
+    }
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (nextOpen && !hasWarning) {
+      refreshResources();
+    }
+  };
+
   // The click time, not the minute tick, so an hour is a full hour.
-  const hide = (choice: HostPressureHide) =>
+  const hide = (choice: HostPressureHide) => {
     setDismissals((current) => hideHostPressure(current, strained, choice, Date.now()));
+    setOpen(false);
+  };
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
+
   return (
     <SidebarMenuItem className="ms-auto shrink-0 [[data-sidebar-update]+&]:ms-0 @max-[14.5rem]:[[data-sidebar-update]+&]:-ms-0.5">
-      <Popover>
+      <Popover open={open} onOpenChange={handleOpenChange}>
         <SharedTooltipTrigger
           render={
             <PopoverTrigger
@@ -96,59 +170,191 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
           }
           label={fullTitle}
         >
-          <span className="inline-flex text-warning-foreground">
-            <TriangleAlertIcon className="size-4" />
-          </span>
+          {hasWarning ? (
+            <span className="inline-flex text-warning-foreground">
+              <TriangleAlertIcon className="size-4" />
+            </span>
+          ) : (
+            <MemoryStickIcon className="size-4" />
+          )}
         </SharedTooltipTrigger>
         <PopoverPopup side="top" align="end" padding="compact" width="md">
-          {only === null ? (
-            <MachinesDetails strained={strained} />
-          ) : (
+          {hasWarning ? (
             <>
-              <KindExplanations
-                kinds={only.kinds}
-                pressure={only.pressure}
-                machineName={only.label}
-              />
-              <AgentList environmentId={only.environmentId} pressure={only.pressure} />
+              {only === null ? (
+                <MachinesDetails strained={strained} />
+              ) : (
+                <>
+                  <KindExplanations
+                    kinds={only.kinds}
+                    pressure={only.pressure}
+                    machineName={only.label}
+                  />
+                  <AgentList environmentId={only.environmentId} pressure={only.pressure} />
+                </>
+              )}
+              <div
+                role="group"
+                aria-labelledby={dismissLabelId}
+                className="mt-3 border-t border-border/60 pt-2"
+              >
+                <p id={dismissLabelId} className="text-xs text-muted-foreground">
+                  <T>Dismiss notice</T>
+                </p>
+                <div className="-mx-2 mt-1 flex flex-col">
+                  {canHideUntilClear ? (
+                    <Button variant="ghost" size="compact" onClick={() => hide("untilClear")}>
+                      <CircleCheckIcon />
+                      <span className="me-auto">
+                        <T>Until it clears</T>
+                      </span>
+                    </Button>
+                  ) : null}
+                  <Button variant="ghost" size="compact" onClick={() => hide("hour")}>
+                    <ClockIcon />
+                    <span className="me-auto">
+                      <T>For 1 hour</T>
+                    </span>
+                  </Button>
+                  <Button variant="ghost" size="compact" onClick={() => hide("tomorrow")}>
+                    <CalendarClockIcon />
+                    <span className="me-auto">
+                      <T>Until tomorrow</T>
+                    </span>
+                  </Button>
+                </div>
+              </div>
             </>
-          )}
-          <div
-            role="group"
-            aria-labelledby={dismissLabelId}
-            className="mt-3 border-t border-border/60 pt-2"
-          >
-            <p id={dismissLabelId} className="text-xs text-muted-foreground">
-              <T>Dismiss notice</T>
-            </p>
-            <div className="-mx-2 mt-1 flex flex-col">
-              {canHideUntilClear ? (
-                <Button variant="ghost" size="compact" onClick={() => hide("untilClear")}>
-                  <CircleCheckIcon />
-                  <span className="me-auto">
-                    <T>Until it clears</T>
-                  </span>
-                </Button>
-              ) : null}
-              <Button variant="ghost" size="compact" onClick={() => hide("hour")}>
-                <ClockIcon />
-                <span className="me-auto">
-                  <T>For 1 hour</T>
-                </span>
-              </Button>
-              <Button variant="ghost" size="compact" onClick={() => hide("tomorrow")}>
-                <CalendarClockIcon />
-                <span className="me-auto">
-                  <T>Until tomorrow</T>
-                </span>
-              </Button>
-            </div>
-          </div>
+          ) : open ? (
+            <MemoryUsageDetails connected={connected} onRefresh={refreshResources} />
+          ) : null}
         </PopoverPopup>
       </Popover>
     </SidebarMenuItem>
   );
 });
+
+function MemoryUsageDetails(props: {
+  readonly connected: ReadonlyArray<ConnectedEnvironment>;
+  readonly onRefresh: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const key = props.connected.map((entry) => entry.environmentId).join("\n");
+  const resourceMap = useAtomValue(hostResourcesBatchAtom(key));
+  const summary = summarizeEnvironmentMemory(
+    props.connected.map((entry) => {
+      const state = resourceMap.get(entry.environmentId);
+      return {
+        environmentId: entry.environmentId,
+        label: entry.label,
+        resources: state?.resources ?? null,
+        pressure: entry.pressure,
+        loading: state?.loading ?? true,
+      };
+    }),
+  );
+  const only = summary.environments.length === 1 ? summary.environments[0]! : null;
+  const heading = m(memoryUsageTitle(only?.label ?? null));
+
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2">
+        <PopoverTitle>
+          <span className="wrap-anywhere">{heading}</span>
+        </PopoverTitle>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          type="button"
+          aria-label={gt`Refresh memory usage`}
+          disabled={summary.anyLoading}
+          onClick={props.onRefresh}
+        >
+          <RefreshCwIcon className="size-3.5" />
+        </Button>
+      </div>
+      {only !== null ? (
+        <SingleMachineMemoryDetails entry={only} />
+      ) : (
+        <>
+          <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
+            {summary.totalSessionBytes !== null ? (
+              gt`Sessions use ${{ usage: formatBytes(summary.totalSessionBytes) }} across connected machines.`
+            ) : summary.anyLoading ? (
+              <T>Measuring memory...</T>
+            ) : (
+              <T>Per-session memory breakdown is unavailable.</T>
+            )}
+          </p>
+          {summary.environments.map((entry) => (
+            <section key={entry.environmentId} className="mt-3 border-t border-border/60 pt-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-xs font-medium">{entry.label}</p>
+                {entry.sessionBytes !== null ? (
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {formatBytes(entry.sessionBytes)}
+                  </span>
+                ) : null}
+              </div>
+              <SingleMachineMemoryDetails entry={entry} compact />
+            </section>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+function SingleMachineMemoryDetails(props: {
+  readonly entry: EnvironmentMemorySummary;
+  readonly compact?: boolean;
+}) {
+  const m = useMessages();
+  const { entry } = props;
+  const showLoading = entry.loading && entry.sessionBytes === null && entry.hostTotalBytes === null;
+
+  return (
+    <>
+      <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
+        {showLoading ? (
+          <T>Measuring memory...</T>
+        ) : (
+          m(
+            memoryUsageSummaryText(
+              entry.sessionBytes,
+              entry.hostUsedBytes,
+              entry.hostTotalBytes,
+              formatBytes,
+            ),
+          )
+        )}
+      </p>
+      {entry.topAgents.length > 0 ? (
+        <ul className="mt-2 flex flex-col gap-1">
+          {entry.topAgents.map((agent, index) => (
+            <HostPressureAgentRow
+              key={agent.threadId ?? `${agent.agent}:${index}`}
+              environmentId={entry.environmentId}
+              agent={agent}
+              rankedBy="memory"
+            />
+          ))}
+        </ul>
+      ) : !showLoading && entry.sessionBytes === 0 ? (
+        <p
+          className={
+            props.compact
+              ? "mt-1 text-2xs text-muted-foreground"
+              : "mt-2 text-xs text-muted-foreground"
+          }
+        >
+          <T>No active agent sessions.</T>
+        </p>
+      ) : null}
+    </>
+  );
+}
 
 function KindExplanations(props: {
   readonly kinds: ReadonlyArray<HostPressureKind>;
