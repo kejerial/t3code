@@ -20,7 +20,7 @@ import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses
 import { desktopFrontendPlugin } from "./vite/desktopFrontend";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
-import { APP_BASE_NAME, formatAppDisplayName } from "@t3tools/contracts";
+import { APP_BASE_NAME, formatAppDisplayName } from "@t3tools/contracts/ipc";
 import { resolveWebAppStageLabel } from "./src/branding.logic";
 
 const repoEnv = loadRepoEnv();
@@ -418,7 +418,21 @@ export default defineConfig(({ command, mode }) => {
       : pkg.version);
   return {
     run: {
-      tasks: {},
+      tasks: {
+        test: {
+          command: "vp test run --passWithNoTests --project unit --project browser",
+          cache: {
+            // Vitest reads and rewrites these caches while running otherwise unchanged tests.
+            input: [
+              { auto: true },
+              "!**/node_modules/.vite/**",
+              "!**/node_modules/.vitest-cache/**",
+            ],
+            output: [],
+            untrackedEnv: ["GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY"],
+          },
+        },
+      },
     },
     assetsInclude: ["**/*.wasm"],
     plugins: [

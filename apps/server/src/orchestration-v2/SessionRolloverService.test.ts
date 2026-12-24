@@ -7,15 +7,12 @@ import {
   EnvironmentId,
   GuestMessageId,
   GuestShareId,
-  IssueTrackerKind,
   MessageId,
   NodeId,
   NonNegativeInt,
   PlanId,
   PositiveInt,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
   RuntimeRequestId,
@@ -23,13 +20,17 @@ import {
   ThreadId,
   TrimmedNonEmptyString,
   TurnItemId,
-  type OrchestrationV2Checkpoint,
-  type OrchestrationV2Command,
-  type OrchestrationV2PlanArtifact,
-  type OrchestrationV2RuntimeRequest,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { IssueTrackerKind } from "@t3tools/contracts/issue";
+import type {
+  OrchestrationV2Checkpoint,
+  OrchestrationV2Command,
+  OrchestrationV2PlanArtifact,
+  OrchestrationV2RuntimeRequest,
+  OrchestrationV2Subagent,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 import {

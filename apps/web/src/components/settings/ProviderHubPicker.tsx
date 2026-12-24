@@ -1,8 +1,6 @@
-import type {
-  ProviderInstanceConfig,
-  UnifiedSettings,
-  UsageLimitSourceId,
-} from "@t3tools/contracts";
+import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
+import type { UnifiedSettings } from "@t3tools/contracts/settings";
+import type { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 

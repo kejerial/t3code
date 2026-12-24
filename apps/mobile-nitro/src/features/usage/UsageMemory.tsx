@@ -6,9 +6,13 @@ import {
   memoryUsageTitle,
   summarizeEnvironmentMemory,
 } from "@t3tools/client-runtime/host-pressure-dismissals";
-import type { EnvironmentId, HostPressureAgent, HostResourcesSnapshot } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  HostPressureAgent,
+  HostResourcesSnapshot,
+} from "@t3tools/contracts/resourceTelemetry";
 import { formatBytes } from "@t3tools/shared/formatBytes";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { type ReactNode, useCallback, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";

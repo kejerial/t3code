@@ -1,4 +1,4 @@
-import { formatAppDisplayName } from "@t3tools/contracts";
+import { formatAppDisplayName } from "@t3tools/contracts/ipc";
 
 const NIGHTLY_SERVER_VERSION_PATTERN = /^[^-+]+-(?:nightly|preview)\.\d{8}\.\d+$/;
 

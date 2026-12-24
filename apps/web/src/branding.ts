@@ -1,8 +1,8 @@
 import {
-  APP_BASE_NAME as DEFAULT_APP_BASE_NAME,
   type DesktopAppBranding,
+  APP_BASE_NAME as DEFAULT_APP_BASE_NAME,
   formatAppDisplayName,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 import { resolveHostedAppChannelLabel, resolveWebAppStageLabel } from "./branding.logic";
 
 function readInjectedDesktopAppBranding(): DesktopAppBranding | null {

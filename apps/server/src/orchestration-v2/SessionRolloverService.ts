@@ -1,13 +1,14 @@
 import {
-  canonicalJsonDigest,
   CommandId,
-  isListedThreadLineage,
-  isOrchestrationV2WorkActive,
   PositiveInt,
-  resolveProjectProviderInstanceEnabled,
   ThreadId,
   TrimmedNonEmptyString,
-  type ChatAttachment,
+} from "@t3tools/contracts/baseSchemas";
+import { canonicalJsonDigest } from "@t3tools/contracts/canonicalDigest";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import {
+  isListedThreadLineage,
+  isOrchestrationV2WorkActive,
   type OrchestrationV2AppThread,
   type OrchestrationV2Checkpoint,
   type OrchestrationV2Command,
@@ -19,7 +20,8 @@ import {
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
 import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
 import {
   backgroundWorkHoldsCompletion,

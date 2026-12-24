@@ -1,8 +1,6 @@
-import type {
-  ProviderInstanceConfig,
-  UnifiedSettings,
-  UsageLimitSourceId,
-} from "@t3tools/contracts";
+import type { ProviderInstanceConfig } from "@t3tools/contracts/providerInstance";
+import type { UnifiedSettings } from "@t3tools/contracts/settings";
+import type { UsageLimitSourceId } from "@t3tools/contracts/usageLimitSourceId";
 
 export const HUB_BASE_URL_VARIABLE = "ANTHROPIC_BASE_URL";
 export const HUB_TOKEN_VARIABLE = "ANTHROPIC_AUTH_TOKEN";

@@ -5,7 +5,7 @@ import {
   type DesktopRuntimeArch,
   type DesktopRuntimeInfo,
   formatAppDisplayName,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
