@@ -102,7 +102,7 @@ vi.mock(import("../../state/entities"), async (original) => ({
   useServerConfigs: () => new Map([[environmentId, config]]),
 }));
 
-import { LabsSettingsPanel } from "./LabsSettingsPanel";
+import { BoringSidebarRow } from "./BoringSidebarSettings";
 import { SettingsScopeProvider } from "./SettingsScopeContext";
 
 const [group] = buildSidebarProjectSnapshots({
@@ -114,15 +114,12 @@ const [group] = buildSidebarProjectSnapshots({
 
 it("shows Boring sidebar device preferences read-only while a project is selected", async () => {
   await ensureClientSettingsHydrated();
-  await persistClientSettingsPatch(
-    { boringSidebarEnabled: true, labsWarningAccepted: true },
-    async () => {},
-  );
+  await persistClientSettingsPatch({ boringSidebarEnabled: true }, async () => {});
   await using screen = await render(
     <SettingsScopeProvider search={{ project: group!.projectKey }} onChange={() => {}}>
-      <LabsSettingsPanel />
+      <BoringSidebarRow />
     </SettingsScopeProvider>,
-    { router: "/settings/labs" },
+    { router: "/settings/general" },
   );
 
   expect(
