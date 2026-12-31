@@ -1,4 +1,4 @@
-export const BUILT_IN_THEME_IDS = ["t3-chat", "grove", "ocean", "ember", "iris"] as const;
+export const BUILT_IN_THEME_IDS = ["t3-chat", "grove", "ocean", "ember", "iris", "glass"] as const;
 
 export const MOBILE_DEFAULT_THEME_ID = "t3-code";
 
@@ -736,12 +736,175 @@ export const IRIS_THEME: ThemeDefinition = {
   sidebarArtwork: true,
 };
 
+const GLASS_THEME_CSS = `:root {
+  --glass-blur: 18px;
+  --glass-saturation: 1.4;
+  --glass-opacity: 76%;
+}
+
+[data-slot="popover-popup"],
+[data-slot="menu-popup"],
+[data-slot="select-popup"],
+[data-slot="combobox-popup"],
+[data-slot="dialog-popup"],
+[data-slot="alert-dialog-popup"],
+[data-slot="command-dialog-popup"],
+[data-slot="command-overlay-popup"] {
+  background: color-mix(in srgb, var(--popover) 78%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 60%),
+    0 16px 40px -18px rgb(0 0 0 / 18%);
+}
+
+[data-slot="sidebar-inner"] {
+  background: color-mix(in srgb, var(--sidebar) 86%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+[data-slot="composer-host"] {
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 55%),
+    0 8px 24px -14px rgb(0 0 0 / 14%);
+}
+
+.dark [data-slot="popover-popup"],
+.dark [data-slot="menu-popup"],
+.dark [data-slot="select-popup"],
+.dark [data-slot="combobox-popup"],
+.dark [data-slot="dialog-popup"],
+.dark [data-slot="alert-dialog-popup"],
+.dark [data-slot="command-dialog-popup"],
+.dark [data-slot="command-overlay-popup"] {
+  background: color-mix(in srgb, var(--popover) 74%, transparent);
+  border-color: rgb(255 255 255 / 10%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 9%),
+    0 20px 48px -18px rgb(0 0 0 / 55%);
+}
+
+.dark [data-slot="sidebar-inner"] {
+  background: color-mix(in srgb, var(--sidebar) 84%, transparent);
+  border-color: rgb(255 255 255 / 9%);
+}
+
+.dark [data-slot="composer-host"] {
+  background: color-mix(in srgb, var(--card) 78%, transparent);
+  border-color: rgb(255 255 255 / 10%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 9%),
+    0 12px 32px -16px rgb(0 0 0 / 48%);
+}`;
+
+export const GLASS_THEME: ThemeDefinition = {
+  id: "glass",
+  label: "Glass",
+  appearance: "light",
+  colors: fillPalette({
+    canvas: "oklch(0.955 0.003 255)",
+    toolbarBorder: "oklch(0.87 0.005 255)",
+    toolbarControl: "oklch(0.92 0.004 255)",
+    toolbarControlHover: "oklch(0.885 0.006 255)",
+    surface: "oklch(0.975 0.002 255)",
+    surfaceRaised: "oklch(0.945 0.004 255)",
+    surfaceOverlay: "oklch(0.985 0.002 255)",
+    text: "oklch(0.22 0.008 260)",
+    textMuted: "oklch(0.47 0.01 255)",
+    border: "oklch(0.855 0.006 255)",
+    input: "oklch(0.82 0.007 255)",
+    accent: "oklch(0.48 0.065 245)",
+    accentForeground: "oklch(0.985 0.002 255)",
+    muted: "oklch(0.92 0.004 255)",
+    mutedForeground: "oklch(0.46 0.01 255)",
+    placeholder: "oklch(0.49 0.01 255)",
+    error: "oklch(0.61 0.22 25)",
+    errorForeground: "oklch(0.48 0.19 25)",
+    errorSurface: "oklch(0.93 0.02 25)",
+    warning: "oklch(0.75 0.16 68)",
+    warningForeground: "oklch(0.5 0.14 50)",
+    warningSurface: "oklch(0.94 0.025 85)",
+    updateForeground: "oklch(0.4 0.06 245)",
+    updateSurface: "oklch(0.9 0.015 245)",
+    messageSurface: "oklch(0.9 0.006 250)",
+    messageAction: "oklch(0.48 0.065 245)",
+    messageActionHover: "oklch(0.43 0.065 245)",
+    codeBackground: "oklch(0.935 0.004 255)",
+    searchMatchBackground: "oklch(0.915 0.11 85)",
+    searchMatchForeground: "oklch(0.216164 0.028283 77.423)",
+    searchMatchActiveBackground: "oklch(0.774202 0.151946 74.331)",
+    searchMatchActiveForeground: "oklch(0.216164 0.028283 77.423)",
+    sidebar: "oklch(0.92 0.004 255)",
+    sidebarMutedForeground: "oklch(0.46 0.01 255)",
+    sidebarControlSurface: "oklch(0.88 0.005 255)",
+    sidebarRowHover: "oklch(0.88 0.006 255)",
+    sidebarRowActive: "oklch(0.84 0.008 255)",
+    sidebarRowSelected: "oklch(0.825 0.009 255)",
+    sidebarBorder: "oklch(0.845 0.006 255)",
+    terminalSelection: "oklch(0.86 0.015 245)",
+    terminalScrollbar: "oklch(0.78 0.005 255)",
+    terminalScrollbarHover: "oklch(0.68 0.006 255)",
+  }),
+  variants: {
+    dark: fillPalette({
+      canvas: "oklch(0.22 0.004 260)",
+      toolbarBorder: "oklch(0.36 0.006 260)",
+      toolbarControl: "oklch(0.28 0.005 260)",
+      toolbarControlHover: "oklch(0.33 0.006 260)",
+      surface: "oklch(0.26 0.005 260)",
+      surfaceRaised: "oklch(0.28 0.005 260)",
+      surfaceOverlay: "oklch(0.3 0.006 260)",
+      text: "oklch(0.94 0.003 260)",
+      textMuted: "oklch(0.72 0.006 260)",
+      border: "oklch(0.38 0.006 260)",
+      input: "oklch(0.42 0.006 260)",
+      accent: "oklch(0.76 0.06 240)",
+      accentForeground: "oklch(0.19 0.006 260)",
+      muted: "oklch(0.3 0.005 260)",
+      mutedForeground: "oklch(0.74 0.006 260)",
+      placeholder: "oklch(0.73 0.006 260)",
+      error: "oklch(0.655 0.21 24)",
+      errorForeground: "oklch(0.76 0.16 22)",
+      errorSurface: "oklch(0.29 0.04 24)",
+      warning: "oklch(0.77 0.16 70)",
+      warningForeground: "oklch(0.84 0.15 80)",
+      warningSurface: "oklch(0.3 0.04 75)",
+      updateForeground: "oklch(0.82 0.06 240)",
+      updateSurface: "oklch(0.31 0.025 245)",
+      messageSurface: "oklch(0.3 0.006 255)",
+      messageAction: "oklch(0.76 0.06 240)",
+      messageActionHover: "oklch(0.81 0.06 240)",
+      codeBackground: "oklch(0.25 0.005 260)",
+      searchMatchBackground: "oklch(0.55 0.1 85)",
+      searchMatchForeground: "oklch(0.970151 0 0)",
+      searchMatchActiveBackground: "oklch(0.774202 0.151946 74.331)",
+      searchMatchActiveForeground: "oklch(0.216164 0.028283 77.423)",
+      sidebar: "oklch(0.19 0.005 260)",
+      sidebarMutedForeground: "oklch(0.72 0.006 260)",
+      sidebarControlSurface: "oklch(0.26 0.005 260)",
+      sidebarRowHover: "oklch(0.245 0.005 260)",
+      sidebarRowActive: "oklch(0.285 0.006 260)",
+      sidebarRowSelected: "oklch(0.305 0.006 260)",
+      sidebarBorder: "oklch(0.34 0.006 260)",
+      terminalSelection: "oklch(0.35 0.015 250)",
+      terminalScrollbar: "oklch(0.45 0.006 260)",
+      terminalScrollbarHover: "oklch(0.56 0.006 260)",
+    }),
+  },
+  css: GLASS_THEME_CSS,
+};
+
 export const BUILT_IN_THEMES: ReadonlyArray<ThemeDefinition> = [
   T3_CHAT_THEME,
   GROVE_THEME,
   OCEAN_THEME,
   EMBER_THEME,
   IRIS_THEME,
+  GLASS_THEME,
 ];
 
 export function getThemeColorsForAppearance(
