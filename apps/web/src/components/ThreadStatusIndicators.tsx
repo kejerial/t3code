@@ -59,6 +59,7 @@ import {
   type PullRequestListLine,
   resolveThreadCurrentPullRequestLink,
   type ThreadPullRequestBadge,
+  threadPullRequestCountLabel,
 } from "@t3tools/client-runtime/thread-pull-requests";
 import { useRender } from "@base-ui/react/use-render";
 import {
@@ -290,7 +291,7 @@ export interface ThreadPullRequestBadgePresentation {
   readonly more: number;
 }
 
-type PullRequestBadgeState = ThreadPullRequestBadge["state"];
+type PullRequestBadgeState = NonNullable<ThreadPullRequestBadge["state"]>;
 
 function stackBadgeLabel(
   state: PullRequestBadgeState,
@@ -508,18 +509,16 @@ function resolveThreadPullRequestBadgePresentation(
   },
   resolve: MessageResolver = mSource,
 ): ThreadPullRequestBadgePresentation | null {
-  const terminology = changeRequestTerminologyForUrl(url);
+  const term = changeRequestTermKind(changeRequestTerminologyForUrl(url));
+  const aggregate = badge?.state == null ? null : PULL_REQUEST_STATE_PRESENTATION[badge.state];
   if (badge?.kind === "stack") {
-    const aggregate = PULL_REQUEST_STATE_PRESENTATION[badge.state];
     return {
       Icon: PullRequestGlyph.stack,
-      toneClassName: aggregate.toneClassName,
-      label: stackBadgeLabel(
-        badge.state,
-        badge.layers,
-        changeRequestTermKind(terminology),
-        resolve,
-      ),
+      toneClassName: aggregate?.toneClassName ?? "text-muted-foreground",
+      label:
+        badge.state === null
+          ? resolve(threadPullRequestCountLabel(badge, term))
+          : stackBadgeLabel(badge.state, badge.layers, term, resolve),
       text: badge.layers,
       more: badge.layers - 1,
     };
@@ -530,7 +529,7 @@ function resolveThreadPullRequestBadgePresentation(
     status?.tooltip ??
     resolve(
       msg`${select(
-        { term: changeRequestTermKind(terminology) },
+        { term },
         {
           mr: "MR",
           cr: "change request",
@@ -539,11 +538,13 @@ function resolveThreadPullRequestBadgePresentation(
       )} #${{ number }}, status pending`,
     );
   if (badge?.kind === "pull-request" && badge.others > 0) {
-    const aggregate = PULL_REQUEST_STATE_PRESENTATION[badge.state];
     return {
-      Icon: aggregate.Icon,
-      toneClassName: aggregate.toneClassName,
-      label: moreLinkedBadgeLabel(badge.state, tooltip, badge.others, resolve),
+      Icon: aggregate?.Icon ?? PullRequestGlyph.pullRequest,
+      toneClassName: aggregate?.toneClassName ?? "text-muted-foreground",
+      label:
+        badge.state === null
+          ? resolve(threadPullRequestCountLabel(badge, term))
+          : moreLinkedBadgeLabel(badge.state, tooltip, badge.others, resolve),
       text: `+${badge.others + 1}`,
       more: badge.others,
     };
@@ -1223,12 +1224,16 @@ export function ThreadWorktreeIndicator({
   );
 }
 
-const THREAD_STATUS_ICONS: Record<ThreadStatusPill["label"], LucideIcon> = {
+// Keyed by each label's English source text, since labels are translatable messages.
+const THREAD_STATUS_ICONS: Partial<Record<string, LucideIcon>> = {
   "Pending Approval": ShieldAlertIcon,
   "Awaiting Input": MessageCircleQuestionIcon,
   "Needs you": MessageCircleQuestionIcon,
   "Guest Request": UserRoundIcon,
   Working: LoaderCircleIcon,
+  Goal: LoaderCircleIcon,
+  "Setting up": PlugIcon,
+  Limited: HourglassIcon,
   Connecting: PlugIcon,
   Reconnecting: PlugIcon,
   Offline: UnplugIcon,
@@ -1240,7 +1245,7 @@ const THREAD_STATUS_ICONS: Record<ThreadStatusPill["label"], LucideIcon> = {
 };
 
 // These states block the agent until the user acts, so they get a filled chip.
-const NEEDS_USER_STATUSES: ReadonlySet<ThreadStatusPill["label"]> = new Set([
+const NEEDS_USER_STATUSES: ReadonlySet<string> = new Set([
   "Pending Approval",
   "Awaiting Input",
   "Needs you",
@@ -1250,7 +1255,8 @@ const NEEDS_USER_STATUSES: ReadonlySet<ThreadStatusPill["label"]> = new Set([
 function ThreadStatusLabel({ status }: { status: ThreadStatusPill }) {
   const m = useMessages();
   const label = m(status.label);
-  const Icon = THREAD_STATUS_ICONS[status.label];
+  const source = mSource(status.label);
+  const Icon = THREAD_STATUS_ICONS[source] ?? CircleCheckIcon;
   return (
     <SharedTooltipTrigger
       render={
@@ -1260,8 +1266,7 @@ function ThreadStatusLabel({ status }: { status: ThreadStatusPill }) {
           className={cn(
             "inline-flex items-center gap-1 text-3xs",
             status.colorClass,
-            NEEDS_USER_STATUSES.has(status.label) &&
-              "rounded-sm bg-current/15 px-1 py-px font-medium",
+            NEEDS_USER_STATUSES.has(source) && "rounded-sm bg-current/15 px-1 py-px font-medium",
           )}
         />
       }
@@ -1336,6 +1341,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
       ...thread,
       lastVisitedAt,
     },
+    goal: thread.goal?.status === "active",
   });
 
   const supportsMultiplePullRequests = useSupportsMultiplePullRequests(thread.environmentId);
@@ -1445,7 +1451,7 @@ export function ThreadRowTrailingStatus({ thread }: { thread: SidebarThreadSumma
   );
 }
 
-function settledPrHoverColorClass(state: ThreadPullRequestBadge["state"]): string {
+function settledPrHoverColorClass(state: PullRequestBadgeState): string {
   switch (state) {
     case "draft":
       return "group-hover/sidebar-row:text-zinc-500 dark:group-hover/sidebar-row:text-zinc-400/80";

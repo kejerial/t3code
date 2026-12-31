@@ -23,6 +23,7 @@ import {
   BackgroundThreadContext,
   HiddenThreadContext,
   SplitPaneContext,
+  useDeferredBackgroundInert,
 } from "./chat/backgroundThread";
 import { threadContextDropTargetProps, useThreadContextDrop } from "./chat/threadContextDrag";
 import { ThreadRouteView } from "./ThreadRouteView";
@@ -61,6 +62,7 @@ export function SplitChatView({
 }) {
   const gt = useGT();
   const navigate = useNavigate();
+  const inert = useDeferredBackgroundInert(background);
   const splitEnabled = useMediaQuery("lg");
   const stored = useSplitViewStore((state) => state.layout);
   const setLayout = useSplitViewStore((state) => state.setLayout);
@@ -175,7 +177,7 @@ export function SplitChatView({
   return (
     <SidebarInset
       className="h-svh min-h-0 flex-row overflow-hidden overscroll-y-none md:h-dvh"
-      inert={background}
+      inert={inert}
     >
       <div className="flex min-h-0 min-w-0 flex-1">
         {panes.map((pane, index) => {
