@@ -776,15 +776,15 @@ const GLASS_THEME_CSS = `:root {
 .dark [data-workspace-area="conversation"],
 .dark [data-settings-page-scroll] {
   background:
-    radial-gradient(ellipse 90% 45% at 50% -12%, rgb(165 198 255 / 7%), transparent 68%),
-    linear-gradient(180deg, oklch(0.215 0.009 258) 0%, oklch(0.195 0.009 258) 100%);
+    radial-gradient(ellipse 90% 45% at 50% -12%, rgb(215 230 255 / 9%), transparent 68%),
+    linear-gradient(180deg, oklch(0.285 0.008 258) 0%, oklch(0.262 0.008 258) 100%);
 }
 
 .dark [data-chat-header] {
-  background: color-mix(in srgb, oklch(0.215 0.009 258) 76%, transparent);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  backdrop-filter: blur(22px) saturate(150%);
-  border-bottom: 1px solid rgb(255 255 255 / 8%);
+  background: color-mix(in srgb, oklch(0.285 0.008 258) 76%, transparent);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  backdrop-filter: blur(24px) saturate(155%);
+  border-bottom: 1px solid rgb(255 255 255 / 11%);
 }
 
 .dark [data-slot="popover-popup"],
@@ -796,52 +796,52 @@ const GLASS_THEME_CSS = `:root {
 .dark [data-slot="command-dialog-popup"],
 .dark [data-slot="command-overlay-popup"] {
   background: color-mix(in srgb, var(--popover) 80%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(165%);
-  backdrop-filter: blur(24px) saturate(165%);
-  border-color: rgb(255 255 255 / 13%);
+  -webkit-backdrop-filter: blur(26px) saturate(170%);
+  backdrop-filter: blur(26px) saturate(170%);
+  border-color: rgb(255 255 255 / 17%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 15%),
-    0 24px 56px -16px rgb(0 0 0 / 58%);
+    inset 0 1px 0 rgb(255 255 255 / 20%),
+    0 24px 56px -16px rgb(0 0 0 / 45%);
 }
 
 .dark [data-slot="sidebar-inner"] {
-  background: linear-gradient(180deg, oklch(0.192 0.01 258) 0%, oklch(0.172 0.009 258) 100%);
-  border-color: rgb(255 255 255 / 8%);
+  background: linear-gradient(180deg, oklch(0.255 0.009 258) 0%, oklch(0.236 0.008 258) 100%);
+  border-color: rgb(255 255 255 / 11%);
 }
 
 .dark [data-thread-item][data-active="true"],
 .dark [data-thread-item][aria-current="page"] {
-  background: rgb(255 255 255 / 9%);
+  background: rgb(255 255 255 / 12%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 11%),
-    0 1px 2px rgb(0 0 0 / 24%);
+    inset 0 1px 0 rgb(255 255 255 / 16%),
+    0 1px 3px rgb(0 0 0 / 20%);
 }
 
 .dark [data-slot="composer-host"] {
-  background: color-mix(in srgb, var(--card) 82%, transparent);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
-  backdrop-filter: blur(24px) saturate(160%);
-  border-color: rgb(255 255 255 / 12%);
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(165%);
+  backdrop-filter: blur(26px) saturate(165%);
+  border-color: rgb(255 255 255 / 16%);
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 14%),
-    0 16px 40px -14px rgb(0 0 0 / 50%);
+    inset 0 1px 0 rgb(255 255 255 / 20%),
+    0 16px 40px -14px rgb(0 0 0 / 38%);
 }
 
 .dark [data-user-message-bubble] {
-  background: color-mix(in srgb, oklch(0.285 0.015 254) 84%, transparent);
-  border: 1px solid rgb(255 255 255 / 10%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%);
+  background: color-mix(in srgb, oklch(0.355 0.014 254) 84%, transparent);
+  border: 1px solid rgb(255 255 255 / 14%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 15%);
 }
 
 .dark .chat-markdown-codeblock {
-  background: oklch(0.165 0.009 258);
-  border: 1px solid rgb(255 255 255 / 8%);
+  background: oklch(0.228 0.008 258);
+  border: 1px solid rgb(255 255 255 / 11%);
 }
 
 .dark [data-thread-details-card] {
-  background: color-mix(in srgb, oklch(0.245 0.01 258) 76%, transparent);
-  border: 1px solid rgb(255 255 255 / 10%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%);
+  background: color-mix(in srgb, oklch(0.315 0.009 258) 76%, transparent);
+  border: 1px solid rgb(255 255 255 / 14%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 15%);
 }`;
 
 export const GLASS_THEME: ThemeDefinition = {
@@ -894,60 +894,60 @@ export const GLASS_THEME: ThemeDefinition = {
   }),
   variants: {
     dark: fillPalette({
-      canvas: "oklch(0.205 0.009 258)",
-      chrome: "oklch(0.195 0.009 258)",
-      toolbar: "oklch(0.195 0.009 258)",
-      toolbarForeground: "oklch(0.93 0.005 255)",
-      toolbarBorder: "oklch(0.29 0.01 258)",
-      toolbarControl: "oklch(0.25 0.01 258)",
-      toolbarControlForeground: "oklch(0.91 0.005 255)",
-      toolbarControlHover: "oklch(0.3 0.012 256)",
-      surface: "oklch(0.242 0.01 258)",
-      surfaceRaised: "oklch(0.262 0.01 258)",
-      surfaceOverlay: "oklch(0.278 0.011 258)",
-      text: "oklch(0.965 0.003 255)",
-      textMuted: "oklch(0.73 0.01 256)",
-      border: "oklch(0.32 0.01 258)",
-      input: "oklch(0.35 0.011 258)",
-      focus: "oklch(0.74 0.11 245)",
-      accent: "oklch(0.74 0.11 245)",
-      accentForeground: "oklch(0.16 0.012 255)",
-      accentSurface: "oklch(0.28 0.032 248)",
-      accentSurfaceForeground: "oklch(0.88 0.06 245)",
-      muted: "oklch(0.26 0.01 258)",
-      mutedForeground: "oklch(0.73 0.01 256)",
-      placeholder: "oklch(0.64 0.01 258)",
-      iconMuted: "oklch(0.68 0.01 258)",
-      error: "oklch(0.67 0.2 24)",
-      errorForeground: "oklch(0.79 0.15 22)",
-      errorSurface: "oklch(0.26 0.04 24)",
-      warning: "oklch(0.79 0.15 72)",
-      warningForeground: "oklch(0.86 0.13 80)",
-      warningSurface: "oklch(0.27 0.035 74)",
-      updateForeground: "oklch(0.84 0.08 245)",
-      updateSurface: "oklch(0.27 0.03 248)",
-      messageSurface: "oklch(0.265 0.014 254)",
-      messageAction: "oklch(0.76 0.1 245)",
-      messageActionHover: "oklch(0.82 0.09 245)",
-      codeBackground: "oklch(0.168 0.009 258)",
+      canvas: "oklch(0.275 0.008 258)",
+      chrome: "oklch(0.265 0.008 258)",
+      toolbar: "oklch(0.265 0.008 258)",
+      toolbarForeground: "oklch(0.96 0.004 255)",
+      toolbarBorder: "oklch(0.36 0.009 258)",
+      toolbarControl: "oklch(0.32 0.009 258)",
+      toolbarControlForeground: "oklch(0.95 0.004 255)",
+      toolbarControlHover: "oklch(0.37 0.01 256)",
+      surface: "oklch(0.315 0.009 258)",
+      surfaceRaised: "oklch(0.335 0.009 258)",
+      surfaceOverlay: "oklch(0.355 0.01 258)",
+      text: "oklch(0.975 0.002 255)",
+      textMuted: "oklch(0.8 0.008 256)",
+      border: "oklch(0.4 0.009 258)",
+      input: "oklch(0.43 0.01 258)",
+      focus: "oklch(0.79 0.1 245)",
+      accent: "oklch(0.79 0.1 245)",
+      accentForeground: "oklch(0.2 0.012 255)",
+      accentSurface: "oklch(0.35 0.032 248)",
+      accentSurfaceForeground: "oklch(0.92 0.055 245)",
+      muted: "oklch(0.33 0.009 258)",
+      mutedForeground: "oklch(0.8 0.008 256)",
+      placeholder: "oklch(0.72 0.008 258)",
+      iconMuted: "oklch(0.76 0.008 258)",
+      error: "oklch(0.7 0.19 24)",
+      errorForeground: "oklch(0.84 0.13 22)",
+      errorSurface: "oklch(0.33 0.04 24)",
+      warning: "oklch(0.82 0.14 74)",
+      warningForeground: "oklch(0.9 0.11 82)",
+      warningSurface: "oklch(0.34 0.035 74)",
+      updateForeground: "oklch(0.88 0.07 245)",
+      updateSurface: "oklch(0.34 0.028 248)",
+      messageSurface: "oklch(0.34 0.013 254)",
+      messageAction: "oklch(0.8 0.095 245)",
+      messageActionHover: "oklch(0.86 0.085 245)",
+      codeBackground: "oklch(0.228 0.008 258)",
       searchMatchBackground: "oklch(0.55 0.1 85)",
       searchMatchForeground: "oklch(0.970151 0 0)",
       searchMatchActiveBackground: "oklch(0.774202 0.151946 74.331)",
       searchMatchActiveForeground: "oklch(0.216164 0.028283 77.423)",
-      sidebar: "oklch(0.18 0.009 258)",
-      sidebarForeground: "oklch(0.92 0.005 255)",
-      sidebarMutedForeground: "oklch(0.68 0.01 256)",
-      sidebarControlSurface: "oklch(0.24 0.01 258)",
-      sidebarRowHover: "oklch(0.225 0.01 258)",
-      sidebarRowActive: "oklch(0.26 0.012 256)",
-      sidebarRowSelected: "oklch(0.275 0.014 254)",
-      sidebarBorder: "oklch(0.29 0.01 258)",
-      terminalBackground: "oklch(0.168 0.009 258)",
-      terminalForeground: "oklch(0.93 0.004 255)",
-      terminalCursor: "oklch(0.78 0.09 245)",
-      terminalSelection: "oklch(0.35 0.035 248)",
-      terminalScrollbar: "oklch(0.42 0.01 258)",
-      terminalScrollbarHover: "oklch(0.56 0.012 258)",
+      sidebar: "oklch(0.245 0.008 258)",
+      sidebarForeground: "oklch(0.955 0.004 255)",
+      sidebarMutedForeground: "oklch(0.77 0.008 256)",
+      sidebarControlSurface: "oklch(0.31 0.009 258)",
+      sidebarRowHover: "oklch(0.295 0.009 258)",
+      sidebarRowActive: "oklch(0.335 0.011 256)",
+      sidebarRowSelected: "oklch(0.35 0.012 254)",
+      sidebarBorder: "oklch(0.36 0.009 258)",
+      terminalBackground: "oklch(0.228 0.008 258)",
+      terminalForeground: "oklch(0.95 0.003 255)",
+      terminalCursor: "oklch(0.82 0.085 245)",
+      terminalSelection: "oklch(0.42 0.032 248)",
+      terminalScrollbar: "oklch(0.5 0.009 258)",
+      terminalScrollbarHover: "oklch(0.64 0.01 258)",
     }),
   },
   css: GLASS_THEME_CSS,
