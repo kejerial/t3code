@@ -2196,7 +2196,8 @@ const make = Effect.gen(function* () {
         const taskFolder = yield* taskFolders.find(worktreePath);
         // Terminals, sessions and project folders anywhere in a task folder protect all of it.
         const guardedPath = taskFolder?.root ?? worktreePath;
-        if (missingPaths.has(guardedPath)) return;
+        // A missing checkout still needs its settled thread archived, once.
+        if (missingPaths.has(guardedPath) && !archiveDue) return;
         const guardedPaths =
           taskFolder === null ? worktreePaths : [guardedPath, yield* canonical(guardedPath)];
         const exists = yield* fs.exists(guardedPath).pipe(
