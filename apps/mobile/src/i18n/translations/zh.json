@@ -1447,6 +1447,8 @@
   "1c3550ca6f3e631a": "智能体还会主动报告自己遇到的 T3 Code 问题。",
   "81db114dcfa23e26": "智能体反馈",
   "84629ebbe25ce4a5": ["智能体反馈 · ", ["label"]],
+  "5debd2174f396089": "所选项目工作副本使用的值不同",
+  "2e07ac73a545eb58": "所选环境使用的值不同",
   "7f4410b72f4ab572": ["测试版：", ["feature"]],
   "eaa192350a5a77de": "快速创建工作树",
   "5d4bc25be26e6736": "删除旧的工具调用",
@@ -1768,6 +1770,7 @@
   "fffe0c4762768026": "全部重置",
   "87fb3f6be3f8e816": ["撤销对 ", ["tool"], " 的批准"],
   "35aeafc51ae40ad1": "默认分支",
+  "bb45f1f3e73b1a88": "各不相同",
   "5dd232f61ab522d2": "自动拉取",
   "0412f6f83f185579": "克隆",
   "0515115a707117e7": "克隆到主机文件夹",
@@ -5674,6 +5677,7 @@
   "f5b1b8a844c0bd76": "端点 URL",
   "49d25a72875dfca5": "中转站 URL",
   "3a260203f2c67208": "报告会发送给 T3 团队。你要求的报告会先以卡片形式展示给你，并附上最近几轮的概要。在卡片中打开“包含对话”即可加入报告所涉及轮次的消息正文。",
+  "3c65f5fcf5915911": "各不相同",
   "dd96626316161779": ["下载 ", ["model"], "？"],
   "99efdf5c165f63db": [["environment"], " 将下载 ", ["size"], " 并将其用作转写模型。"],
   "75aebd806f505fd2": "无法下载模型",
@@ -7662,5 +7666,10 @@
   "090873a9148d7a14": "请使用不超过 48 个字符。",
   "e16b34af251301d1": "已有其他主题使用此名称。",
   "b1735c6043d3add0": ["请输入颜色，例如 ", ["example"], "。"],
-  "3bc863e1b606f92e": "粘贴 JSON"
+  "3bc863e1b606f92e": "粘贴 JSON",
+  "42ca9f35a5711084": "Glass",
+  "b3e0c2d387c6ced0": "Base branch for new worktrees in this project. Leave empty to use the repository's default branch.",
+  "fc106c77dfb40344": "Base branch for new worktrees. Leave empty to use each repository's default branch. Projects can override it.",
+  "dfa627b8419b55ab": "Repository default (e.g. main)",
+  "c857d769480cbf5f": "Save default branch"
 }

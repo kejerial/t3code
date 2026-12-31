@@ -1451,6 +1451,8 @@
   "1c3550ca6f3e631a": "Agents also report T3 Code problems they hit on their own.",
   "81db114dcfa23e26": "Agent feedback",
   "84629ebbe25ce4a5": ["Agent feedback · ", ["label"]],
+  "5debd2174f396089": "Selected project checkouts use different values",
+  "2e07ac73a545eb58": "Selected environments use different values",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "eaa192350a5a77de": "Fast worktree checkout",
   "5d4bc25be26e6736": "Delete old tool calls",
@@ -1772,6 +1774,7 @@
   "fffe0c4762768026": "Reset all",
   "87fb3f6be3f8e816": ["Revoke approval for ", ["tool"]],
   "35aeafc51ae40ad1": "Default branch",
+  "bb45f1f3e73b1a88": "Mixed",
   "5dd232f61ab522d2": "Automatically pull",
   "0412f6f83f185579": "Clones",
   "0515115a707117e7": "Clone into host folders",
@@ -6123,6 +6126,7 @@
   "f5b1b8a844c0bd76": "Endpoint URL",
   "49d25a72875dfca5": "Hub URL",
   "3a260203f2c67208": "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
+  "3c65f5fcf5915911": "Mixed",
   "dd96626316161779": ["Download ", ["model"], "?"],
   "99efdf5c165f63db": [["environment"], " will download ", ["size"], " and use it as its transcription model."],
   "75aebd806f505fd2": "Could not download the model",
@@ -8111,5 +8115,10 @@
   "090873a9148d7a14": "Use 48 characters or fewer.",
   "e16b34af251301d1": "Another theme has this name.",
   "b1735c6043d3add0": ["Enter a color such as ", ["example"], "."],
-  "3bc863e1b606f92e": "Paste JSON"
+  "3bc863e1b606f92e": "Paste JSON",
+  "42ca9f35a5711084": "Glass",
+  "b3e0c2d387c6ced0": "Base branch for new worktrees in this project. Leave empty to use the repository's default branch.",
+  "fc106c77dfb40344": "Base branch for new worktrees. Leave empty to use each repository's default branch. Projects can override it.",
+  "dfa627b8419b55ab": "Repository default (e.g. main)",
+  "c857d769480cbf5f": "Save default branch"
 }

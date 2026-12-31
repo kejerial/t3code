@@ -1451,6 +1451,8 @@
   "1c3550ca6f3e631a": "Agenter rapporterar även problem med T3 Code som de själva stöter på.",
   "81db114dcfa23e26": "Återkoppling från agenter",
   "84629ebbe25ce4a5": ["Återkoppling från agenter · ", ["label"]],
+  "5debd2174f396089": "Valda projektutcheckningar använder olika värden",
+  "2e07ac73a545eb58": "Valda miljöer använder olika värden",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "eaa192350a5a77de": "Snabb utcheckning av worktree",
   "5d4bc25be26e6736": "Ta bort gamla verktygsanrop",
@@ -1772,6 +1774,7 @@
   "fffe0c4762768026": "Återställ alla",
   "87fb3f6be3f8e816": ["Återkalla godkännandet för ", ["tool"]],
   "35aeafc51ae40ad1": "Standardgren",
+  "bb45f1f3e73b1a88": "Blandat",
   "5dd232f61ab522d2": "Pulla automatiskt",
   "0412f6f83f185579": "Kloner",
   "0515115a707117e7": "Klona till värdmappar",
@@ -6375,6 +6378,7 @@
   "f5b1b8a844c0bd76": "Slutpunktens URL",
   "49d25a72875dfca5": "Hubb-URL",
   "3a260203f2c67208": "Rapporter skickas till T3-teamet. En rapport du ber om visas för dig först i ett kort med en översikt över de senaste omgångarna. Slå på Ta med konversationen där för att lägga till meddelandena från de omgångar rapporten gäller.",
+  "3c65f5fcf5915911": "Blandat",
   "dd96626316161779": ["Ladda ned ", ["model"], "?"],
   "99efdf5c165f63db": [["environment"], " laddar ned ", ["size"], " och använder den som transkriberingsmodell."],
   "75aebd806f505fd2": "Kunde inte ladda ned modellen",
@@ -8363,5 +8367,10 @@
   "090873a9148d7a14": "Använd högst 48 tecken.",
   "e16b34af251301d1": "Ett annat tema har redan det namnet.",
   "b1735c6043d3add0": ["Ange en färg, till exempel ", ["example"], "."],
-  "3bc863e1b606f92e": "Klistra in JSON"
+  "3bc863e1b606f92e": "Klistra in JSON",
+  "42ca9f35a5711084": "Glass",
+  "b3e0c2d387c6ced0": "Base branch for new worktrees in this project. Leave empty to use the repository's default branch.",
+  "fc106c77dfb40344": "Base branch for new worktrees. Leave empty to use each repository's default branch. Projects can override it.",
+  "dfa627b8419b55ab": "Repository default (e.g. main)",
+  "c857d769480cbf5f": "Save default branch"
 }

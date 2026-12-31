@@ -1,6 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { hostReportsMoveBlockers, threadCanMoveNow } from "@t3tools/client-runtime/state/peerLinks";
 import {
   canHideHostPressureUntilClear,
   type EnvironmentMemorySummary,
@@ -16,6 +15,8 @@ import {
   shownHostPressureKinds,
   summarizeEnvironmentMemory,
 } from "@t3tools/client-runtime/host-pressure-dismissals";
+import { percentOf, summarizeHostStorage } from "@t3tools/client-runtime/host-storage";
+import { hostReportsMoveBlockers, threadCanMoveNow } from "@t3tools/client-runtime/state/peerLinks";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   HOST_PRESSURE_KINDS,
@@ -23,6 +24,7 @@ import {
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
+  type HostPressureLevel,
   type HostResourcesSnapshot,
 } from "@t3tools/contracts/resourceTelemetry";
 import { useNavigate } from "@tanstack/react-router";
@@ -32,6 +34,7 @@ import {
   CalendarClockIcon,
   CircleCheckIcon,
   ClockIcon,
+  CpuIcon,
   MemoryStickIcon,
   RefreshCwIcon,
   TriangleAlertIcon,
@@ -41,6 +44,7 @@ import { memo, useContext, useId, useState } from "react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { formatBytes } from "../../lib/formatBytes";
+import { cn } from "../../lib/utils";
 import { useQuietThreadShell, useServerConfigs } from "../../state/entities";
 import { environmentHostPressureAtom, environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
@@ -77,7 +81,7 @@ const hostResourcesBatchAtom = Atom.family((environmentIdsKey: string) =>
       { readonly resources: HostResourcesSnapshot | null; readonly loading: boolean }
     >(
       ids.map((environmentId) => {
-        const result = get(serverEnvironment.hostResources({ environmentId, input: {} }));
+        const result = get(serverEnvironment.liveHostResources({ environmentId, input: {} }));
         return [
           environmentId,
           {
@@ -134,14 +138,14 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
   const refreshResources = () => {
     for (const entry of connected) {
       registry.refresh(
-        serverEnvironment.hostResources({ environmentId: entry.environmentId, input: {} }),
+        serverEnvironment.liveHostResources({ environmentId: entry.environmentId, input: {} }),
       );
     }
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
-    if (nextOpen && !hasWarning) {
+    if (nextOpen) {
       refreshResources();
     }
   };
@@ -180,60 +184,207 @@ export const SidebarHostPressureWarning = memo(function SidebarHostPressureWarni
           )}
         </SharedTooltipTrigger>
         <PopoverPopup side="top" align="end" padding="compact" width="md">
-          {hasWarning ? (
-            <>
-              {only === null ? (
-                <MachinesDetails strained={strained} />
-              ) : (
-                <>
-                  <KindExplanations
-                    kinds={only.kinds}
-                    pressure={only.pressure}
-                    machineName={only.label}
-                  />
-                  <AgentList environmentId={only.environmentId} pressure={only.pressure} />
-                </>
-              )}
-              <div
-                role="group"
-                aria-labelledby={dismissLabelId}
-                className="mt-3 border-t border-border/60 pt-2"
-              >
-                <p id={dismissLabelId} className="text-xs text-muted-foreground">
-                  <T>Dismiss notice</T>
-                </p>
-                <div className="-mx-2 mt-1 flex flex-col">
-                  {canHideUntilClear ? (
-                    <Button variant="ghost" size="compact" onClick={() => hide("untilClear")}>
-                      <CircleCheckIcon />
-                      <span className="me-auto">
-                        <T>Until it clears</T>
-                      </span>
-                    </Button>
-                  ) : null}
-                  <Button variant="ghost" size="compact" onClick={() => hide("hour")}>
-                    <ClockIcon />
-                    <span className="me-auto">
-                      <T>For 1 hour</T>
-                    </span>
-                  </Button>
-                  <Button variant="ghost" size="compact" onClick={() => hide("tomorrow")}>
-                    <CalendarClockIcon />
-                    <span className="me-auto">
-                      <T>Until tomorrow</T>
-                    </span>
-                  </Button>
-                </div>
-              </div>
-            </>
-          ) : open ? (
+          {!open ? null : hasWarning ? (
+            <StrainedDetails
+              strained={strained}
+              only={only}
+              canHideUntilClear={canHideUntilClear}
+              dismissLabelId={dismissLabelId}
+              onHide={hide}
+            />
+          ) : (
             <MemoryUsageDetails connected={connected} onRefresh={refreshResources} />
-          ) : null}
+          )}
         </PopoverPopup>
       </Popover>
     </SidebarMenuItem>
   );
 });
+
+type ResourceTone = "error" | "warning" | null;
+
+const toneOf = (level: HostPressureLevel | undefined): ResourceTone =>
+  level === "severe" ? "error" : level === "elevated" ? "warning" : null;
+
+function MachineResourceRow(props: {
+  readonly label: string;
+  readonly fill: number | null;
+  readonly tone: ResourceTone;
+  readonly value: string;
+  readonly ariaValue?: string;
+}) {
+  const gt = useGT();
+  const { label, fill, tone, value, ariaValue = value } = props;
+  return (
+    <div
+      aria-label={gt`${{ label }}: ${{ value: ariaValue }}`}
+      className="col-span-3 grid h-6 grid-cols-subgrid items-center"
+    >
+      <span className="max-w-28 truncate text-muted-foreground">{label}</span>
+      {fill !== null ? (
+        <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline">
+          {fill > 0 ? (
+            <span
+              data-tone={tone ?? "default"}
+              className={cn(
+                "absolute inset-y-0 left-0 rounded-full forced-colors:bg-[Highlight]",
+                tone === "error"
+                  ? "bg-error"
+                  : tone === "warning"
+                    ? "bg-warning"
+                    : "bg-muted-foreground",
+              )}
+              style={{ width: `max(${fill}%, 6px)` }}
+            />
+          ) : null}
+        </span>
+      ) : null}
+      <span
+        className={cn(
+          "text-end font-medium whitespace-nowrap tabular-nums",
+          fill === null && "col-span-2",
+          tone === "error"
+            ? "text-error-foreground"
+            : tone === "warning"
+              ? "text-warning-foreground"
+              : fill === null
+                ? "text-muted-foreground"
+                : "text-foreground/80",
+        )}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
+function MachineResourcesSection(props: {
+  readonly resources: HostResourcesSnapshot | null;
+  readonly pressure: HostPressure | undefined;
+  readonly showHeader?: boolean;
+}) {
+  const gt = useGT();
+  const { resources, pressure, showHeader = true } = props;
+  if (resources === null) return null;
+
+  const usedMemory = Math.max(0, resources.totalMemoryBytes - resources.availableMemoryBytes);
+  const storage = summarizeHostStorage(resources);
+  const cpuTone = toneOf(pressure?.cpu);
+  const memoryTone = toneOf(pressure?.memory);
+  const diskTone = toneOf(pressure?.disk);
+  const ioTone = toneOf(pressure?.io);
+  const cpuFill = resources.cpuUtilization === null ? null : percentOf(resources.cpuUtilization);
+  const memoryFill =
+    resources.totalMemoryBytes > 0 ? percentOf(usedMemory / resources.totalMemoryBytes) : null;
+
+  return (
+    <div className={showHeader ? "mt-2.5 border-t border-border/60 pt-2" : "mt-1.5"}>
+      {showHeader ? (
+        <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <CpuIcon className="size-3.5 shrink-0" aria-hidden />
+          <span>
+            <T>Machine</T>
+          </span>
+        </div>
+      ) : null}
+      <div className="grid grid-cols-[auto_minmax(1.5rem,1fr)_auto] gap-x-3 text-xs">
+        <MachineResourceRow
+          label={gt({ context: "machine load row label" })`CPU`}
+          fill={cpuFill}
+          tone={cpuTone}
+          value={cpuFill === null ? gt`Unavailable` : `${cpuFill}%`}
+        />
+        <MachineResourceRow
+          label={gt({ context: "machine load row label" })`Memory`}
+          fill={memoryFill}
+          tone={memoryTone}
+          value={`${formatBytes(usedMemory)} / ${formatBytes(resources.totalMemoryBytes)}`}
+        />
+        {storage !== null ? (
+          <MachineResourceRow
+            label={gt({ context: "machine load row label" })`Disk`}
+            fill={storage.primary.usedPercent}
+            tone={diskTone}
+            value={`${formatBytes(storage.primary.usedBytes)} / ${formatBytes(storage.primary.totalBytes)}`}
+            ariaValue={gt`${{ used: formatBytes(storage.primary.usedBytes) }} of ${{ total: formatBytes(storage.primary.totalBytes) }} used, ${{ free: formatBytes(storage.primary.freeBytes) }} free`}
+          />
+        ) : null}
+        {ioTone !== null ? (
+          <MachineResourceRow
+            label={gt({ context: "machine load row label" })`Disk I/O`}
+            fill={null}
+            tone={ioTone}
+            value={
+              ioTone === "error"
+                ? gt({ context: "disk I/O wait time" })`High wait time`
+                : gt({ context: "disk I/O wait time" })`Elevated wait time`
+            }
+          />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function StrainedDetails(props: {
+  readonly strained: ReadonlyArray<Strained>;
+  readonly only: Strained | null;
+  readonly canHideUntilClear: boolean;
+  readonly dismissLabelId: string;
+  readonly onHide: (choice: HostPressureHide) => void;
+}) {
+  const { strained, only, canHideUntilClear, dismissLabelId, onHide } = props;
+  const key = strained.map((entry) => entry.environmentId).join("\n");
+  const resourceMap = useAtomValue(hostResourcesBatchAtom(key));
+
+  return (
+    <>
+      {only === null ? (
+        <MachinesDetails strained={strained} resourceMap={resourceMap} />
+      ) : (
+        <>
+          <KindExplanations kinds={only.kinds} pressure={only.pressure} machineName={only.label} />
+          <MachineResourcesSection
+            resources={resourceMap.get(only.environmentId)?.resources ?? null}
+            pressure={only.pressure}
+          />
+          <AgentList environmentId={only.environmentId} pressure={only.pressure} />
+        </>
+      )}
+      <div
+        role="group"
+        aria-labelledby={dismissLabelId}
+        className="mt-3 border-t border-border/60 pt-2"
+      >
+        <p id={dismissLabelId} className="text-xs text-muted-foreground">
+          <T>Dismiss notice</T>
+        </p>
+        <div className="-mx-2 mt-1 flex flex-col">
+          {canHideUntilClear ? (
+            <Button variant="ghost" size="compact" onClick={() => onHide("untilClear")}>
+              <CircleCheckIcon />
+              <span className="me-auto">
+                <T>Until it clears</T>
+              </span>
+            </Button>
+          ) : null}
+          <Button variant="ghost" size="compact" onClick={() => onHide("hour")}>
+            <ClockIcon />
+            <span className="me-auto">
+              <T>For 1 hour</T>
+            </span>
+          </Button>
+          <Button variant="ghost" size="compact" onClick={() => onHide("tomorrow")}>
+            <CalendarClockIcon />
+            <span className="me-auto">
+              <T>Until tomorrow</T>
+            </span>
+          </Button>
+        </div>
+      </div>
+    </>
+  );
+}
 
 function MemoryUsageDetails(props: {
   readonly connected: ReadonlyArray<ConnectedEnvironment>;
@@ -243,6 +394,9 @@ function MemoryUsageDetails(props: {
   const m = useMessages();
   const key = props.connected.map((entry) => entry.environmentId).join("\n");
   const resourceMap = useAtomValue(hostResourcesBatchAtom(key));
+  const pressureByEnv = new Map(
+    props.connected.map((entry) => [entry.environmentId, entry.pressure] as const),
+  );
   const summary = summarizeEnvironmentMemory(
     props.connected.map((entry) => {
       const state = resourceMap.get(entry.environmentId);
@@ -276,7 +430,16 @@ function MemoryUsageDetails(props: {
         </Button>
       </div>
       {only !== null ? (
-        <SingleMachineMemoryDetails entry={only} />
+        <>
+          <MachineResourcesSection
+            resources={resourceMap.get(only.environmentId)?.resources ?? null}
+            pressure={pressureByEnv.get(only.environmentId)}
+          />
+          <SingleMachineMemoryDetails
+            entry={only}
+            hasMachineSection={resourceMap.get(only.environmentId)?.resources !== null}
+          />
+        </>
       ) : (
         <>
           <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
@@ -291,13 +454,21 @@ function MemoryUsageDetails(props: {
           {summary.environments.map((entry) => (
             <section key={entry.environmentId} className="mt-3 border-t border-border/60 pt-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="truncate text-xs font-medium">{entry.label}</p>
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <CpuIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                  <p className="truncate text-xs font-medium">{entry.label}</p>
+                </div>
                 {entry.sessionBytes !== null ? (
                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                     {formatBytes(entry.sessionBytes)}
                   </span>
                 ) : null}
               </div>
+              <MachineResourcesSection
+                resources={resourceMap.get(entry.environmentId)?.resources ?? null}
+                pressure={pressureByEnv.get(entry.environmentId)}
+                showHeader={false}
+              />
               <SingleMachineMemoryDetails entry={entry} compact />
             </section>
           ))}
@@ -310,13 +481,14 @@ function MemoryUsageDetails(props: {
 function SingleMachineMemoryDetails(props: {
   readonly entry: EnvironmentMemorySummary;
   readonly compact?: boolean;
+  readonly hasMachineSection?: boolean;
 }) {
   const m = useMessages();
   const { entry } = props;
   const showLoading = entry.loading && entry.sessionBytes === null && entry.hostTotalBytes === null;
 
   return (
-    <>
+    <div className={props.hasMachineSection ? "mt-2 border-t border-border/60 pt-2" : undefined}>
       <p className="mt-1 max-w-64 text-2xs text-muted-foreground">
         {showLoading ? (
           <T>Measuring memory...</T>
@@ -353,7 +525,7 @@ function SingleMachineMemoryDetails(props: {
           <T>No active agent sessions.</T>
         </p>
       ) : null}
-    </>
+    </div>
   );
 }
 
@@ -376,7 +548,13 @@ function KindExplanations(props: {
 }
 
 /** Each problem is explained once; each machine then lists its own problems and agents. */
-function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) {
+function MachinesDetails(props: {
+  readonly strained: ReadonlyArray<Strained>;
+  readonly resourceMap: ReadonlyMap<
+    EnvironmentId,
+    { readonly resources: HostResourcesSnapshot | null; readonly loading: boolean }
+  >;
+}) {
   const m = useMessages();
   const kinds = HOST_PRESSURE_KINDS.filter((kind) =>
     props.strained.some((entry) => entry.kinds.includes(kind)),
@@ -386,9 +564,12 @@ function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) 
       <KindExplanations kinds={kinds} pressure={null} machineName={null} />
       {props.strained.map((entry) => (
         <section key={entry.environmentId} className="mt-3 border-t border-border/60 pt-2">
-          <p dir="auto" className="truncate text-xs font-medium">
-            {entry.label}
-          </p>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <CpuIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+            <p dir="auto" className="truncate text-xs font-medium">
+              {entry.label}
+            </p>
+          </div>
           {kinds.length > 1 ? (
             <p className="mt-0.5 text-2xs text-muted-foreground">
               {entry.kinds.map((kind) => m(hostPressureTitle(kind, null))).join(" · ")}
@@ -399,6 +580,11 @@ function MachinesDetails(props: { readonly strained: ReadonlyArray<Strained> }) 
               {m(macOSMemoryMessage(entry.pressure.macOSMemory, formatBytes))}
             </p>
           ) : null}
+          <MachineResourcesSection
+            resources={props.resourceMap.get(entry.environmentId)?.resources ?? null}
+            pressure={entry.pressure}
+            showHeader={false}
+          />
           <AgentList environmentId={entry.environmentId} pressure={entry.pressure} />
         </section>
       ))}

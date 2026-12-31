@@ -432,6 +432,7 @@ export function NewTaskFlowProvider(
       canChooseWorkspace,
       defaultMode: defaultWorkspaceMode,
       defaultModeSettled: projectDefaults.defaultWorkspaceModeSettled,
+      defaultBaseBranch: projectSettings.settings.defaultBaseBranch,
       isGitRepo,
       tracksGitRepositories,
       branches: allBranchRefs,

@@ -429,28 +429,33 @@ const launchesThread = McpToolAccess.startsThreads(
             baseRef: GitRefName.make("HEAD"),
           };
         } else if (project !== undefined) {
-          const git = yield* GitVcsDriver.GitVcsDriver;
-          const startFromOrigin =
-            input.workspaceStrategy.startFromOrigin ?? projectSettings?.newWorktreesStartFromOrigin;
-          const { workspaceRoot } = project;
-          const remoteDefault = yield* Effect.gen(function* () {
-            const remoteName = yield* git.resolvePrimaryRemoteName(workspaceRoot);
-            const branch = yield* git.resolveDefaultBranchName(workspaceRoot, remoteName);
-            if (branch === null) return null;
-            // Without a fetch, the remote-tracking branch can be older than the local one.
-            const startsLocal =
-              startFromOrigin === false &&
-              (yield* git
-                .resolveCommit({ cwd: workspaceRoot, revision: `refs/heads/${branch}` })
-                .pipe(Effect.isSuccess));
-            return GitRefName.make(startsLocal ? branch : `${remoteName}/${branch}`);
-          }).pipe(Effect.orElseSucceed(() => null));
           let baseRef: typeof GitRefName.Type;
-          if (remoteDefault !== null) {
-            baseRef = remoteDefault;
+          if (projectSettings?.defaultBaseBranch != null) {
+            baseRef = projectSettings.defaultBaseBranch;
           } else {
-            const fallback = yield* defaultWorktreeStrategy(project.workspaceRoot);
-            baseRef = fallback?.type === "worktree" ? fallback.baseRef : GitRefName.make("HEAD");
+            const git = yield* GitVcsDriver.GitVcsDriver;
+            const startFromOrigin =
+              input.workspaceStrategy.startFromOrigin ??
+              projectSettings?.newWorktreesStartFromOrigin;
+            const { workspaceRoot } = project;
+            const remoteDefault = yield* Effect.gen(function* () {
+              const remoteName = yield* git.resolvePrimaryRemoteName(workspaceRoot);
+              const branch = yield* git.resolveDefaultBranchName(workspaceRoot, remoteName);
+              if (branch === null) return null;
+              // Without a fetch, the remote-tracking branch can be older than the local one.
+              const startsLocal =
+                startFromOrigin === false &&
+                (yield* git
+                  .resolveCommit({ cwd: workspaceRoot, revision: `refs/heads/${branch}` })
+                  .pipe(Effect.isSuccess));
+              return GitRefName.make(startsLocal ? branch : `${remoteName}/${branch}`);
+            }).pipe(Effect.orElseSucceed(() => null));
+            if (remoteDefault !== null) {
+              baseRef = remoteDefault;
+            } else {
+              const fallback = yield* defaultWorktreeStrategy(project.workspaceRoot);
+              baseRef = fallback?.type === "worktree" ? fallback.baseRef : GitRefName.make("HEAD");
+            }
           }
           workspaceStrategy = {
             ...input.workspaceStrategy,
@@ -536,7 +541,9 @@ const launchesThread = McpToolAccess.startsThreads(
         projectSettings !== undefined &&
         (projectSettings.defaultThreadEnvMode ??
           (yield* projectFileThreadEnvMode(project.workspaceRoot))) === "worktree"
-          ? yield* defaultWorktreeStrategy(project.workspaceRoot)
+          ? projectSettings.defaultBaseBranch !== null
+            ? { type: "worktree" as const, baseRef: projectSettings.defaultBaseBranch }
+            : yield* defaultWorktreeStrategy(project.workspaceRoot)
           : workspaceStrategy;
       // An omitted startFromOrigin follows the new-worktree setting, as the composer and
       // t3_worktree_handoff do. Otherwise a stale local branch silently becomes the base.

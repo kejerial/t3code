@@ -93,6 +93,10 @@ export function summarizeBranchRefPages<E>(
  */
 export function resolveDefaultWorktreeBaseBranch(
   refs: ReadonlyArray<Pick<VcsRef, "name" | "isDefault" | "current">>,
+  configuredDefaultBaseBranch?: string | null,
 ): string | null {
+  if (configuredDefaultBaseBranch && refs.length > 0) {
+    return configuredDefaultBaseBranch;
+  }
   return (refs.find((ref) => ref.isDefault) ?? refs.find((ref) => ref.current))?.name ?? null;
 }

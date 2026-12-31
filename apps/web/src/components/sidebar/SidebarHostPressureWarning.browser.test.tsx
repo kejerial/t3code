@@ -32,15 +32,20 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../../state/server", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../state/server")>();
+  const mockHostResourcesById = Atom.family((environmentId: string) =>
+    Atom.make(() => {
+      const snapshot = state.resources.get(environmentId);
+      return snapshot ? AsyncResult.success(snapshot) : AsyncResult.initial(true);
+    }),
+  );
+  const mockHostResources = ({ environmentId }: { readonly environmentId: string }) =>
+    mockHostResourcesById(environmentId);
   return {
     ...actual,
     serverEnvironment: {
       ...actual.serverEnvironment,
-      hostResources: ({ environmentId }: { readonly environmentId: string }) =>
-        Atom.make(() => {
-          const snapshot = state.resources.get(environmentId);
-          return snapshot ? AsyncResult.success(snapshot) : AsyncResult.initial(true);
-        }),
+      hostResources: mockHostResources,
+      liveHostResources: mockHostResources,
     },
   };
 });
@@ -191,16 +196,18 @@ describe("SidebarHostPressureWarning", () => {
       .not.toBeInTheDocument();
   });
 
-  it("always shows a memory button when calm and lists total session usage and top sources", async () => {
+  it("always shows a memory button when calm and lists live machine stats and top sources", async () => {
     using _shell = { [Symbol.dispose]: () => (state.shell = null) };
     state.shell = { ...idleShell, source: {} };
     setup({ cups: {} });
     state.resources.set("cups", {
       sampledAt: 1,
-      cpuUtilization: 0.1,
+      cpuUtilization: 0.19,
       cpuCount: 8,
       availableMemoryBytes: 8 * 1024 ** 3,
       totalMemoryBytes: 32 * 1024 ** 3,
+      diskFreeBytes: 612 * 1024 ** 3,
+      diskTotalBytes: 994 * 1024 ** 3,
       agentMemory: {
         totalBytes: 3 * 1024 ** 3,
         agentCount: 2,
@@ -225,8 +232,65 @@ describe("SidebarHostPressureWarning", () => {
     await expect.element(trigger).toBeVisible();
     await trigger.click();
     await expect.element(page.getByRole("heading", { name: "cups memory" })).toBeVisible();
+    await expect.element(page.getByText("Machine", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("19%", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("24.0 GB / 32.0 GB", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("382 GB / 994 GB", { exact: true })).toBeVisible();
     await expect.element(page.getByText(/Sessions use 3\.00 GB/)).toBeVisible();
     await expect.element(page.getByText("Big build")).toBeVisible();
     await expect.element(page.getByText("codex (shared)")).toBeVisible();
+  });
+
+  it("shows host machine stats with pressure tones when strained", async () => {
+    setup({ cups: { memory: "severe", cpu: "elevated" } });
+    state.resources.set("cups", {
+      sampledAt: 1,
+      cpuUtilization: 0.85,
+      cpuCount: 8,
+      availableMemoryBytes: 2 * 1024 ** 3,
+      totalMemoryBytes: 24 * 1024 ** 3,
+      diskFreeBytes: 400 * 1024 ** 3,
+      diskTotalBytes: 1000 * 1024 ** 3,
+    });
+    await using screen = await render(<SidebarProvider>{warning}</SidebarProvider>);
+    await screen.getByRole("button", { name: "cups is low on memory" }).click();
+    await expect.element(page.getByText("Machine", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("85%", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("22.0 GB / 24.0 GB", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("600 GB / 1000 GB", { exact: true })).toBeVisible();
+    const cpuBar = document.querySelector('[aria-label="CPU: 85%"] [data-tone]');
+    const memoryBar = document.querySelector(
+      '[aria-label="Memory: 22.0 GB / 24.0 GB"] [data-tone]',
+    );
+    expect(cpuBar?.getAttribute("data-tone")).toBe("warning");
+    expect(memoryBar?.getAttribute("data-tone")).toBe("error");
+  });
+
+  it("shows machine stats for multiple connected machines and handles unavailable readings", async () => {
+    setup({ cups: {}, nucbox: {} });
+    state.resources.set("cups", {
+      sampledAt: 1,
+      cpuUtilization: 0.42,
+      cpuCount: 8,
+      availableMemoryBytes: 10 * 1024 ** 3,
+      totalMemoryBytes: 16 * 1024 ** 3,
+      diskFreeBytes: 200 * 1024 ** 3,
+      diskTotalBytes: 500 * 1024 ** 3,
+    });
+    state.resources.set("nucbox", {
+      sampledAt: 1,
+      cpuUtilization: null,
+      cpuCount: 4,
+      availableMemoryBytes: 4 * 1024 ** 3,
+      totalMemoryBytes: 8 * 1024 ** 3,
+    });
+    await using screen = await render(<SidebarProvider>{warning}</SidebarProvider>);
+    await screen.getByRole("button", { name: "Memory usage" }).click();
+    await expect.element(page.getByRole("heading", { name: "Memory usage" })).toBeVisible();
+    await expect.element(page.getByText("42%", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("6.00 GB / 16.0 GB", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("300 GB / 500 GB", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("Unavailable", { exact: true })).toBeVisible();
+    await expect.element(page.getByText("4.00 GB / 8.00 GB", { exact: true })).toBeVisible();
   });
 });

@@ -242,6 +242,8 @@ export function createNewThreadHandler(router: AnyRouter) {
         envMode,
         newWorktreesStartFromOrigin: projectSettings.settings.newWorktreesStartFromOrigin,
       });
+    const defaultBaseBranchFor = (envMode: DraftThreadEnvMode) =>
+      envMode === "worktree" ? projectSettings.settings.defaultBaseBranch : null;
     // The draft opens without waiting on t3.json: a cold read takes seconds on a loaded host.
     // Its workspace default lands afterwards unless the user picked a workspace or sent first.
     const resolveDefaultEnvMode = () => {
@@ -321,7 +323,7 @@ export function createNewThreadHandler(router: AnyRouter) {
           const defaultEnvMode = resolveDefaultEnvMode();
           applyProjectFile = defaultEnvMode.applyProjectFile;
           workspaceContext = {
-            branch: null,
+            branch: defaultBaseBranchFor(defaultEnvMode.envMode),
             worktreePath: null,
             envMode: defaultEnvMode.envMode,
             startFromOrigin: startFromOriginFor(defaultEnvMode.envMode),
@@ -427,7 +429,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       setLogicalProjectDraftThreadId(logicalProjectKey, projectRef, draftId, {
         threadId,
         createdAt,
-        branch: options?.branch ?? null,
+        branch: options?.branch ?? defaultBaseBranchFor(initialEnvMode),
         worktreePath: options?.worktreePath ?? null,
         envMode: initialEnvMode,
         startFromOrigin: options?.startFromOrigin ?? startFromOriginFor(initialEnvMode),

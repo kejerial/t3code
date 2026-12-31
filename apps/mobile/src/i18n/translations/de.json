@@ -1479,6 +1479,8 @@
   "1c3550ca6f3e631a": "Agenten melden auch selbstständig Probleme mit T3 Code, auf die sie stoßen.",
   "81db114dcfa23e26": "Agenten-Feedback",
   "84629ebbe25ce4a5": ["Agenten-Feedback · ", ["label"]],
+  "5debd2174f396089": "Ausgewählte Projekt-Checkouts verwenden unterschiedliche Werte",
+  "2e07ac73a545eb58": "Ausgewählte Umgebungen verwenden unterschiedliche Werte",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "eaa192350a5a77de": "Schneller Worktree-Checkout",
   "5d4bc25be26e6736": "Alte Tool-Aufrufe löschen",
@@ -1800,6 +1802,7 @@
   "fffe0c4762768026": "Alle zurücksetzen",
   "87fb3f6be3f8e816": ["Genehmigung für ", ["tool"], " widerrufen"],
   "35aeafc51ae40ad1": "Standard-Branch",
+  "bb45f1f3e73b1a88": "Gemischt",
   "5dd232f61ab522d2": "Automatisch pullen",
   "0412f6f83f185579": "Klone",
   "0515115a707117e7": "In Host-Ordner klonen",
@@ -6753,6 +6756,7 @@
   "f5b1b8a844c0bd76": "Endpunkt-URL",
   "49d25a72875dfca5": "Hub-URL",
   "3a260203f2c67208": "Berichte gehen an das T3-Team. Ein von dir angeforderter Bericht wird dir zuerst in einer Karte mit einer Übersicht der letzten Runden angezeigt. Aktiviere dort „Unterhaltung mitsenden“, um die Nachrichten der Runden hinzuzufügen, um die es im Bericht geht.",
+  "3c65f5fcf5915911": "Gemischt",
   "dd96626316161779": [["model"], " herunterladen?"],
   "99efdf5c165f63db": [["environment"], " lädt ", ["size"], " herunter und verwendet es als Transkriptionsmodell."],
   "75aebd806f505fd2": "Das Modell konnte nicht heruntergeladen werden",
@@ -8757,5 +8761,10 @@
   "090873a9148d7a14": "Verwende höchstens 48 Zeichen.",
   "e16b34af251301d1": "Ein anderes Design hat diesen Namen.",
   "b1735c6043d3add0": ["Gib eine Farbe ein, zum Beispiel ", ["example"], "."],
-  "3bc863e1b606f92e": "JSON einfügen"
+  "3bc863e1b606f92e": "JSON einfügen",
+  "42ca9f35a5711084": "Glass",
+  "b3e0c2d387c6ced0": "Base branch for new worktrees in this project. Leave empty to use the repository's default branch.",
+  "fc106c77dfb40344": "Base branch for new worktrees. Leave empty to use each repository's default branch. Projects can override it.",
+  "dfa627b8419b55ab": "Repository default (e.g. main)",
+  "c857d769480cbf5f": "Save default branch"
 }

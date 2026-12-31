@@ -12,7 +12,11 @@ import {
 import { settingSwitch } from "@t3tools/client-runtime/scoped-switch";
 import type { TextSettingKey } from "@t3tools/client-runtime/settings-text";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
+  GitRefName,
+  trimAsciiWhitespace,
+  type EnvironmentId,
+} from "@t3tools/contracts/baseSchemas";
 import type { ThreadEnvMode, WorktreeSubmodules } from "@t3tools/contracts/environment";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import {
@@ -26,10 +30,10 @@ import {
 } from "@t3tools/contracts/settings";
 import { readEnvironmentScope } from "../../state/session";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
-import { AppText as Text } from "../../components/ui/AppText";
+import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { serverEnvironment } from "../../state/server";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Keyboard, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -119,6 +123,7 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
   ],
   worktrees: [
     "worktreeCleanup",
+    "defaultBaseBranch",
     "newWorktreesStartFromOrigin",
     "worktreeSubmodules",
     "branchNamingMode",
@@ -127,6 +132,57 @@ const PAGE_PROJECT_KEYS: Record<SettingsPage, readonly ProjectScopedServerSettin
   ],
   maintenance: ["continueThreadsAfterServerUpdate"],
 };
+
+function DefaultBaseBranchSetting(props: {
+  value: string | null;
+  mixed: boolean;
+  disabled: boolean;
+  projectSelected: boolean;
+  onChange: (patch: ServerSettingsPatch) => void;
+}) {
+  const gt = useGT();
+  const draft = useRef<{ text: string; over: string | null; overMixed: boolean } | null>(null);
+  const take = (): ServerSettingsPatch => {
+    const current = draft.current;
+    draft.current = null;
+    if (current === null || current.over !== props.value || current.overMixed !== props.mixed) {
+      return {};
+    }
+    const trimmed = trimAsciiWhitespace(current.text);
+    const nextValue = trimmed.length > 0 ? GitRefName.make(trimmed) : null;
+    return props.mixed || nextValue !== props.value ? { defaultBaseBranch: nextValue } : {};
+  };
+  const flush = () => {
+    const patch = take();
+    if (Object.keys(patch).length > 0) props.onChange(patch);
+  };
+  const saveDraft = useEffectEvent(flush);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- saves unsent default branch draft to server settings when the section unmounts
+  useEffect(() => () => saveDraft(), []);
+  return (
+    <View className="gap-2 px-4 py-3">
+      <Text className="text-sm text-foreground-muted">
+        {props.projectSelected
+          ? gt`Base branch for new worktrees in this project. Leave empty to use the repository's default branch.`
+          : gt`Base branch for new worktrees. Leave empty to use each repository's default branch. Projects can override it.`}
+      </Text>
+      <AppTextInput
+        key={`${props.mixed}:${props.value ?? ""}`}
+        accessibilityLabel={gt`Default branch`}
+        onChangeText={(text) => {
+          draft.current = { text, over: props.value, overMixed: props.mixed };
+        }}
+        defaultValue={props.mixed ? "" : (props.value ?? "")}
+        placeholder={props.mixed ? gt`Mixed` : gt`Repository default (e.g. main)`}
+        editable={!props.disabled}
+        autoCapitalize="none"
+        autoCorrect={false}
+        className="min-h-10 rounded-xl px-3 py-2 text-base text-foreground"
+        onEndEditing={flush}
+      />
+    </View>
+  );
+}
 
 const SUBMODULE_CHOICES: ReadonlyArray<{
   readonly mode: WorktreeSubmodules | null;
@@ -779,6 +835,24 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
             {props.page === "worktrees" ? (
               <>
                 <SettingsSection
+                  title={gt`Default branch`}
+                  footer={managed("defaultBaseBranch")}
+                  trailing={
+                    pendingWrites === 0 && isMixed("defaultBaseBranch") ? (
+                      <MixedValuesLabel projectSelected={projectSelected} />
+                    ) : null
+                  }
+                >
+                  <DefaultBaseBranchSetting
+                    key={targetsKey}
+                    value={uniform("defaultBaseBranch")}
+                    mixed={isMixed("defaultBaseBranch")}
+                    disabled={disabledFor("defaultBaseBranch")}
+                    projectSelected={projectSelected}
+                    onChange={write}
+                  />
+                </SettingsSection>
+                <SettingsSection
                   title={gt`New worktrees`}
                   footer={gt`Uses your local branch if the remote one is missing.`}
                 >
@@ -1062,6 +1136,22 @@ function AgentFeedbackSection({
         </T>
       </Text>
     </View>
+  );
+}
+
+function MixedValuesLabel(props: { readonly projectSelected: boolean }) {
+  const gt = useGT();
+  return (
+    <Text
+      accessibilityLabel={
+        props.projectSelected
+          ? gt`Selected project checkouts use different values`
+          : gt`Selected environments use different values`
+      }
+      className="px-2 text-sm text-foreground-muted android:px-4"
+    >
+      <T>Mixed</T>
+    </Text>
   );
 }
 

@@ -10,7 +10,11 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ThreadContextRecord } from "@t3tools/contracts/composerContext";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { type ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import { resolveReportedProviderEnabled } from "@t3tools/contracts/settings";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  resolveReportedProviderEnabled,
+} from "@t3tools/contracts/settings";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   scopedThreadKey,
   scopeProjectRef,
@@ -30,7 +34,11 @@ import {
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
 import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
-import { type EnvironmentPresentation, useEnvironmentProviders } from "../../state/environments";
+import {
+  type EnvironmentPresentation,
+  readEnvironment,
+  useEnvironmentProviders,
+} from "../../state/environments";
 import { currentClientMetadata } from "../../connection/platform";
 import { readProject, readProjects, subscribeProjects, useProjects } from "../../state/entities";
 import { useLinkedEnvironments } from "../../state/peerLinks";
@@ -199,10 +207,18 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
     };
   }, [draftId, activeProjectKey]);
   const readRouting = useStableCallback(() => ({ input, loadBalancingCandidates }));
+  const readDefaultBaseBranch = (projectRef: ScopedProjectRef) => {
+    const project = readProject(projectRef);
+    const serverSettings =
+      readEnvironment(projectRef.environmentId)?.serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS;
+    return resolveProjectSettings(serverSettings, projectRef.projectId, project).settings
+      .defaultBaseBranch;
+  };
   const readWorktreeBase = async (projectRef: ScopedProjectRef, branch: string | null) => {
     const cwd = readProject(projectRef)?.workspaceRoot;
     if (!cwd) return null;
     const { environmentId } = projectRef;
+    const configuredDefaultBaseBranch = readDefaultBaseBranch(projectRef);
     const call = { signal: AbortSignal.timeout(5_000) };
     if (branch) {
       let cursor: number | undefined;
@@ -227,7 +243,9 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       } while (cursor !== undefined && !call.signal.aborted);
     }
     const result = await readRefs({ environmentId, input: { cwd, limit: 2 } }, call);
-    return result._tag === "Success" ? resolveDefaultWorktreeBaseBranch(result.value.refs) : null;
+    return result._tag === "Success"
+      ? resolveDefaultWorktreeBaseBranch(result.value.refs, configuredDefaultBaseBranch)
+      : null;
   };
   const readWorktreeBaseStable = useStableCallback(readWorktreeBase);
   const refreshBeforeSend = (isGitRepo = true) => {
@@ -290,9 +308,11 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       const { environmentId, projectId } = originalDraft;
       const cwd = readProject(scopeProjectRef(environmentId, projectId))?.workspaceRoot;
       if (!cwd) return null;
+      const projectRef = scopeProjectRef(environmentId, projectId);
+      const configuredDefaultBaseBranch = readDefaultBaseBranch(projectRef);
       return readInitialBranchRefs(environmentId, cwd).then((refs): boolean | "changed" => {
         if (!readCurrentRouting()) return "changed";
-        const branch = resolveDefaultWorktreeBaseBranch(refs);
+        const branch = resolveDefaultWorktreeBaseBranch(refs, configuredDefaultBaseBranch);
         const currentBranch = getDraftSession(draftId)?.branch;
         // A failed or empty lookup cannot contradict a base the user has already picked.
         if (currentBranch != null)

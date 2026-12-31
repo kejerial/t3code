@@ -1451,6 +1451,8 @@
   "1c3550ca6f3e631a": "Agenci zgłaszają też samodzielnie problemy T3 Code, na które trafiają.",
   "81db114dcfa23e26": "Informacje zwrotne agentów",
   "84629ebbe25ce4a5": ["Informacje zwrotne agentów · ", ["label"]],
+  "5debd2174f396089": "Wybrane checkouty projektu używają różnych wartości",
+  "2e07ac73a545eb58": "Wybrane środowiska używają różnych wartości",
   "7f4410b72f4ab572": ["Beta: ", ["feature"]],
   "eaa192350a5a77de": "Szybki checkout worktree",
   "5d4bc25be26e6736": "Usuwaj stare wywołania narzędzi",
@@ -1772,6 +1774,7 @@
   "fffe0c4762768026": "Resetuj wszystkie",
   "87fb3f6be3f8e816": ["Cofnij zgodę na użycie ", ["tool"]],
   "35aeafc51ae40ad1": "Domyślna gałąź",
+  "bb45f1f3e73b1a88": "Mieszane",
   "5dd232f61ab522d2": "Automatycznie pulluj",
   "0412f6f83f185579": "Klony",
   "0515115a707117e7": "Klonuj do folderów hosta",
@@ -7058,6 +7061,7 @@
   "f5b1b8a844c0bd76": "Adres URL punktu końcowego",
   "49d25a72875dfca5": "Adres URL huba",
   "3a260203f2c67208": "Raporty trafiają do zespołu T3. Raport, o który poprosisz, jest najpierw pokazywany Tobie w karcie, wraz ze zarysami ostatnich tur. Włącz tam Dołącz rozmowę, aby dodać wiadomości tur, których dotyczy raport.",
+  "3c65f5fcf5915911": "Mieszane",
   "dd96626316161779": ["Pobrać ", ["model"], "?"],
   "99efdf5c165f63db": [["environment"], " pobierze ", ["size"], " i użyje tego jako swojego modelu transkrypcji."],
   "75aebd806f505fd2": "Nie udało się pobrać modelu",
@@ -9239,5 +9243,10 @@
   "090873a9148d7a14": "Użyj najwyżej 48 znaków.",
   "e16b34af251301d1": "Inny motyw ma już tę nazwę.",
   "b1735c6043d3add0": ["Wpisz kolor, na przykład ", ["example"], "."],
-  "3bc863e1b606f92e": "Wklej JSON"
+  "3bc863e1b606f92e": "Wklej JSON",
+  "42ca9f35a5711084": "Glass",
+  "b3e0c2d387c6ced0": "Base branch for new worktrees in this project. Leave empty to use the repository's default branch.",
+  "fc106c77dfb40344": "Base branch for new worktrees. Leave empty to use each repository's default branch. Projects can override it.",
+  "dfa627b8419b55ab": "Repository default (e.g. main)",
+  "c857d769480cbf5f": "Save default branch"
 }

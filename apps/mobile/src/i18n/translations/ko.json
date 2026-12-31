@@ -1447,6 +1447,8 @@
   "1c3550ca6f3e631a": "에이전트가 직접 겪은 T3 Code 문제도 보고합니다.",
   "81db114dcfa23e26": "에이전트 피드백",
   "84629ebbe25ce4a5": ["에이전트 피드백 · ", ["label"]],
+  "5debd2174f396089": "선택한 프로젝트 체크아웃의 값이 서로 다릅니다",
+  "2e07ac73a545eb58": "선택한 환경의 값이 서로 다릅니다",
   "7f4410b72f4ab572": ["베타: ", ["feature"]],
   "eaa192350a5a77de": "빠른 워크트리 체크아웃",
   "5d4bc25be26e6736": "오래된 도구 호출 삭제",
@@ -1768,6 +1770,7 @@
   "fffe0c4762768026": "모두 재설정",
   "87fb3f6be3f8e816": [["tool"], " 승인 취소"],
   "35aeafc51ae40ad1": "기본 브랜치",
+  "bb45f1f3e73b1a88": "혼합",
   "5dd232f61ab522d2": "자동으로 풀",
   "0412f6f83f185579": "복제",
   "0515115a707117e7": "호스트 폴더에 복제",
@@ -5895,6 +5898,7 @@
   "f5b1b8a844c0bd76": "엔드포인트 URL",
   "49d25a72875dfca5": "허브 URL",
   "3a260203f2c67208": "보고서는 T3 팀에 전송됩니다. 요청한 보고서는 최근 턴의 개요와 함께 먼저 카드로 표시됩니다. 보고서와 관련된 턴의 메시지 본문을 추가하려면 카드에서 '대화 포함'을 켜세요.",
+  "3c65f5fcf5915911": "혼합",
   "dd96626316161779": [["model"], "을(를) 다운로드할까요?"],
   "99efdf5c165f63db": [["environment"], "에서 ", ["size"], "를 다운로드해 받아쓰기 모델로 사용합니다."],
   "75aebd806f505fd2": "모델을 다운로드할 수 없습니다",
@@ -7883,5 +7887,10 @@
   "090873a9148d7a14": "48자 이하로 입력하세요.",
   "e16b34af251301d1": "이 이름을 쓰는 다른 테마가 있습니다.",
   "b1735c6043d3add0": ["색상을 입력하세요. 예: ", ["example"]],
-  "3bc863e1b606f92e": "JSON 붙여넣기"
+  "3bc863e1b606f92e": "JSON 붙여넣기",
+  "42ca9f35a5711084": "Glass",
+  "b3e0c2d387c6ced0": "Base branch for new worktrees in this project. Leave empty to use the repository's default branch.",
+  "fc106c77dfb40344": "Base branch for new worktrees. Leave empty to use each repository's default branch. Projects can override it.",
+  "dfa627b8419b55ab": "Repository default (e.g. main)",
+  "c857d769480cbf5f": "Save default branch"
 }

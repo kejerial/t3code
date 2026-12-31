@@ -1737,14 +1737,17 @@ const make = Effect.gen(function* () {
     },
   );
 
-  /** The project's setting for where new worktrees start. */
-  const startsFromOrigin = (operation: TaskFolderError["operation"], projectId: ProjectId) =>
+  /** The project's settings for where new worktrees start. */
+  const worktreeSettings = (operation: TaskFolderError["operation"], projectId: ProjectId) =>
     settings.getSettings.pipe(
       Effect.mapError(fail(operation, "Could not read settings")),
-      Effect.map(
-        (current) =>
-          resolveProjectSettings(current, projectId).settings.newWorktreesStartFromOrigin,
-      ),
+      Effect.map((current) => {
+        const resolved = resolveProjectSettings(current, projectId).settings;
+        return {
+          startFromOrigin: resolved.newWorktreesStartFromOrigin,
+          defaultBaseBranch: resolved.defaultBaseBranch,
+        };
+      }),
     );
 
   const createForProjectFolder: TaskFolders["Service"]["createForProjectFolder"] = Effect.fn(
@@ -1758,13 +1761,14 @@ const make = Effect.gen(function* () {
     const { projectId } = project.value;
     const taskPlan = yield* plan({ projectId });
     if (taskPlan === null) return null;
+    const projectWorktreeSettings = yield* worktreeSettings("create", projectId);
     const { taskFolder, branch } = yield* create({
       // Its result has no room for a warning, so no repository may be left out unannounced.
       plan: { ...taskPlan, optionalRepositories: [] },
       branch: input.newRefName,
       projectStart: { refName: input.refName, baseRefName: input.baseRefName ?? input.refName },
       baseBranch: input.baseRefName ?? input.refName,
-      startFromOrigin: yield* startsFromOrigin("create", projectId),
+      startFromOrigin: projectWorktreeSettings.startFromOrigin,
       projectCommands,
     });
     return { worktree: { path: taskFolder.projectPath, refName: branch } };
@@ -1784,8 +1788,8 @@ const make = Effect.gen(function* () {
       thread.branch === null
     )
       return yield* refuse("This thread does not work in a worktree.");
-    const startFromOrigin =
-      input.startFromOrigin ?? (yield* startsFromOrigin("add-repository", thread.projectId));
+    const projectWorktreeSettings = yield* worktreeSettings("add-repository", thread.projectId);
+    const startFromOrigin = input.startFromOrigin ?? projectWorktreeSettings.startFromOrigin;
     const found = yield* requireTaskFolder("add-repository", thread.worktreePath);
     return yield* locked(
       found,
@@ -1884,7 +1888,7 @@ const make = Effect.gen(function* () {
             const start = yield* repositoryStart(
               repositoryPath,
               startFromOrigin,
-              taskFolder.baseBranch,
+              taskFolder.baseBranch ?? projectWorktreeSettings.defaultBaseBranch ?? undefined,
             );
             yield* git.createWorktree({
               cwd: repositoryPath,
