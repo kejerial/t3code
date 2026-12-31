@@ -474,7 +474,8 @@ describe("resolveThreadStatusPill", () => {
             interactionMode: "default",
             latestRun: { ...makeLatestRun(), status },
             lastVisitedAt: "2026-03-09T10:04:00.000Z",
-            runtime: { ...baseThread.runtime, status: "idle", activeRunId: null },
+            // The shell reports the run's own status; "idle" means parked on background work.
+            runtime: { ...baseThread.runtime, status, activeRunId: null },
           },
         }),
       ).toMatchObject({ label: "Stopped", pulse: false });
