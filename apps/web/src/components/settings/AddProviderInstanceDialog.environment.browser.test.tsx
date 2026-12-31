@@ -12,7 +12,7 @@ const actions = vi.hoisted(() => ({
   canManageProviders: true,
 }));
 const settingsHooks = vi.hoisted(() => ({
-  read: vi.fn(() => ({ providerInstances: {} })),
+  read: vi.fn(() => ({ providerInstances: {}, usageLimitSources: {} })),
   mutate: vi.fn(),
   useMutation: vi.fn(),
 }));
@@ -137,7 +137,7 @@ function setup() {
   actions.canManageProviders = true;
   actions.toast.mockReset();
   actions.onOpenChange.mockReset();
-  settingsHooks.read.mockReset().mockReturnValue({ providerInstances: {} });
+  settingsHooks.read.mockReset().mockReturnValue({ providerInstances: {}, usageLimitSources: {} });
   settingsHooks.mutate.mockReset().mockResolvedValue({ _tag: "Success", value: {} });
   settingsHooks.useMutation.mockReset().mockReturnValue(settingsHooks.mutate);
 }
@@ -147,6 +147,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     setup();
     settingsHooks.read.mockReturnValue({
       providerInstances: { codex_2: { driver: "codex", enabled: false } },
+      usageLimitSources: {},
     });
     await using _screen = await render(dialog());
     await choose("Codex");
