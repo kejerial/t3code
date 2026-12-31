@@ -1096,6 +1096,16 @@ const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "default-base-branch",
+    title: msg("Default branch"),
+    to: "/settings/worktrees",
+    scope: "project-defaults",
+    searchTerms: [
+      msg({ context: "settings section about creating worktrees" })`Creation`,
+      msg("default base branch worktree main master develop repository"),
+    ],
+  },
+  {
     id: "start-from-origin",
     title: msg("Start from remote"),
     to: "/settings/worktrees",
