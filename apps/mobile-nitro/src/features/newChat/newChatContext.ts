@@ -169,11 +169,12 @@ export function useNewChatContext(draft: NewChatDraft) {
   const workspaceMode = canWorktree
     ? (draft.workspaceMode ?? defaultWorkspaceMode(config, project))
     : "local";
-  // A new worktree starts from the default branch, as apps/mobile's fillNewTaskWorkspaceBranch.
-  const baseBranch = draft.baseBranch ?? defaultBranch ?? currentBranch;
+  const projectSettings = projectSettingsOf(config, project);
+  // A new worktree starts from the project's default base branch, or the repo's default branch.
+  const baseBranch =
+    draft.baseBranch ?? projectSettings.defaultBaseBranch ?? defaultBranch ?? currentBranch;
   const startFromOrigin =
-    isGitRepo &&
-    (draft.startFromOrigin ?? projectSettingsOf(config, project).newWorktreesStartFromOrigin);
+    isGitRepo && (draft.startFromOrigin ?? projectSettings.newWorktreesStartFromOrigin);
   const repositorySelection = resolveWorktreeRepositorySelection(
     { choices: repositories.choices, chosen: draft.repositories ?? undefined },
     m,

@@ -133,12 +133,15 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const readDefaultStartFromOrigin = (projectId: ProjectId) =>
+  const readProjectWorktreeSettings = (projectId: ProjectId) =>
     serverSettings.getSettings.pipe(
-      Effect.map(
-        (settings) =>
-          resolveProjectSettings(settings, projectId).settings.newWorktreesStartFromOrigin,
-      ),
+      Effect.map((settings) => {
+        const resolved = resolveProjectSettings(settings, projectId).settings;
+        return {
+          startFromOrigin: resolved.newWorktreesStartFromOrigin,
+          defaultBaseBranch: resolved.defaultBaseBranch,
+        };
+      }),
       asOperationFailed("Unable to read server settings"),
     );
 
@@ -247,7 +250,10 @@ const make = Effect.gen(function* () {
       );
     }
 
-    let baseRef = input.baseRef;
+    const projectWorktreeSettings = yield* readProjectWorktreeSettings(project.id);
+    const requestedBaseRef =
+      input.baseRef ?? projectWorktreeSettings.defaultBaseBranch ?? undefined;
+    let baseRef = requestedBaseRef;
     if (baseRef === undefined && !projectIsRepository) {
       // Each repository starts from its own default branch.
       baseRef = "HEAD";
@@ -264,8 +270,7 @@ const make = Effect.gen(function* () {
       baseRef = currentBranch;
     }
 
-    const startFromOrigin =
-      input.startFromOrigin ?? (yield* readDefaultStartFromOrigin(project.id));
+    const startFromOrigin = input.startFromOrigin ?? projectWorktreeSettings.startFromOrigin;
 
     let worktreeBaseRef = baseRef;
     let baseRefName = baseRef;
@@ -325,7 +330,7 @@ const make = Effect.gen(function* () {
                       plan: taskPlan,
                       branch: input.branch,
                       projectStart: { refName: worktreeBaseRef, baseRefName },
-                      baseBranch: input.baseRef,
+                      baseBranch: requestedBaseRef,
                       startFromOrigin,
                       projectCommands: projectCommandsNow,
                     })
@@ -541,7 +546,9 @@ const make = Effect.gen(function* () {
       const projection = yield* loadThread(scope);
       const project = yield* loadProject(scope, projection.thread.projectId);
 
-      const defaultStartFromOrigin = yield* readDefaultStartFromOrigin(project.id);
+      const { startFromOrigin: defaultStartFromOrigin } = yield* readProjectWorktreeSettings(
+        project.id,
+      );
       const { worktreePath, branch: recordedBranch } = projection.thread;
       // The record follows HEAD only while a client watches it or at turn end; ask Git instead.
       const checkedOutBranch =

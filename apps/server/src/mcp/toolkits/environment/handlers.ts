@@ -33,6 +33,7 @@ export function preferences(settings: ServerSettings) {
   const {
     environmentName,
     defaultThreadEnvMode,
+    defaultBaseBranch,
     newWorktreesStartFromOrigin,
     enableProviderUpdateChecks,
     backgroundActivity,
@@ -42,6 +43,7 @@ export function preferences(settings: ServerSettings) {
   return {
     environmentName,
     defaultThreadEnvMode,
+    defaultBaseBranch,
     newWorktreesStartFromOrigin,
     enableProviderUpdateChecks,
     backgroundActivity: { profile: backgroundActivity.profile },

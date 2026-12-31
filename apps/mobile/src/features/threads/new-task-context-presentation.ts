@@ -163,17 +163,21 @@ export function fillNewTaskWorkspaceBranch(input: {
   }>;
   readonly projectCwd: string | null;
   readonly worktreeDefaultSettled: boolean;
+  readonly defaultBaseBranch?: string | null | undefined;
 }): ComposerDraftWorkspaceSelection {
   const { selection } = input;
   if (selection.branch !== null) return selection;
   if (selection.mode === "worktree") {
     // The default may only exist as origin/<default>, so search remote refs too.
-    const base =
-      input.branches.find((branch) => branch.isDefault) ??
-      input.branches.find((branch) => !branch.isRemote && branch.current) ??
+    const baseName =
+      input.defaultBaseBranch ??
+      (
+        input.branches.find((branch) => branch.isDefault) ??
+        input.branches.find((branch) => !branch.isRemote && branch.current)
+      )?.name ??
       null;
-    return input.worktreeDefaultSettled && base
-      ? { ...selection, branch: base.name, worktreePath: null }
+    return input.worktreeDefaultSettled && baseName
+      ? { ...selection, branch: baseName, worktreePath: null }
       : selection;
   }
   if (!selection.followsCurrentCheckout || input.projectCwd === null) return selection;
@@ -197,6 +201,7 @@ export function resolveNewTaskDraftWorkspace(input: {
   readonly canChooseWorkspace: boolean;
   readonly defaultMode: WorkspaceMode;
   readonly defaultModeSettled: boolean;
+  readonly defaultBaseBranch?: string | null | undefined;
   readonly isGitRepo: boolean;
   readonly tracksGitRepositories?: boolean | undefined;
   readonly branches: Parameters<typeof fillNewTaskWorkspaceBranch>[0]["branches"];
@@ -213,5 +218,6 @@ export function resolveNewTaskDraftWorkspace(input: {
     branches: input.branches,
     projectCwd: input.projectCwd,
     worktreeDefaultSettled: selection?.mode !== undefined || input.defaultModeSettled,
+    defaultBaseBranch: input.defaultBaseBranch,
   });
 }

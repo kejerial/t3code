@@ -370,11 +370,14 @@ export async function startNewChat(input: {
   const workspaceMode = canWorktree
     ? (draft.workspaceMode ?? defaultWorkspaceMode(config, project))
     : "local";
+  const projectSettings = projectSettingsOf(config, project);
   const branch =
-    workspaceMode === "worktree" ? (draft.baseBranch ?? input.currentBranch) : input.currentBranch;
+    workspaceMode === "worktree"
+      ? (draft.baseBranch ?? projectSettings.defaultBaseBranch ?? input.currentBranch)
+      : input.currentBranch;
   const startFromOrigin =
     input.isGitRepo !== false &&
-    (draft.startFromOrigin ?? projectSettingsOf(config, project).newWorktreesStartFromOrigin);
+    (draft.startFromOrigin ?? projectSettings.newWorktreesStartFromOrigin);
   // Context chips added to the draft, such as the pull request it starts from.
   const chips = takeReviewComments(
     { environmentId, threadId: draft.threadId },

@@ -8,7 +8,11 @@ import {
 } from "@t3tools/client-runtime/state/shared-settings";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
+  GitRefName,
+  trimAsciiWhitespace,
+  type EnvironmentId,
+} from "@t3tools/contracts/baseSchemas";
 import type { ThreadEnvMode, WorktreeSubmodules } from "@t3tools/contracts/environment";
 import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
@@ -82,6 +86,7 @@ const PAGE_PROJECT_KEYS: Record<ServerSettingsPage, readonly ProjectScopedServer
   ],
   "source-control": ["defaultAutoPull", "removeAgentCreditsOnMerge"],
   worktrees: [
+    "defaultBaseBranch",
     "newWorktreesStartFromOrigin",
     "worktreeSubmodules",
     "branchNamingMode",
@@ -265,6 +270,117 @@ function AutoSettleDaysField(props: {
         <Icon name="plus" size={14} color={theme.foreground} />
       </Pressable>
     </View>
+  );
+}
+
+function DefaultBaseBranchSection(props: {
+  readonly value: string | null;
+  readonly mixed: boolean;
+  readonly disabled: boolean;
+  readonly projectSelected: boolean;
+  readonly footer?: string;
+  readonly onChange: (patch: ServerSettingsPatch) => void;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const draft = useRef<{ text: string; over: string | null; overMixed: boolean } | null>(null);
+  const onChangeRef = useRef(props.onChange);
+  const savedRef = useRef({ value: props.value, mixed: props.mixed });
+  useEffect(() => {
+    onChangeRef.current = props.onChange;
+    savedRef.current = { value: props.value, mixed: props.mixed };
+  });
+
+  const [dirty, setDirty] = useState(false);
+
+  const edit = (text: string) => {
+    const saved = savedRef.current;
+    draft.current = { text, over: saved.value, overMixed: saved.mixed };
+    const trimmed = trimAsciiWhitespace(text);
+    const nextValue = trimmed.length > 0 ? trimmed : null;
+    setDirty(saved.mixed || nextValue !== saved.value);
+  };
+
+  const flush = () => {
+    const current = draft.current;
+    draft.current = null;
+    setDirty(false);
+    const saved = savedRef.current;
+    if (current === null || current.over !== saved.value || current.overMixed !== saved.mixed) {
+      return;
+    }
+    const trimmed = trimAsciiWhitespace(current.text);
+    const nextValue = trimmed.length > 0 ? GitRefName.make(trimmed) : null;
+    if (saved.mixed || nextValue !== saved.value) {
+      onChangeRef.current({ defaultBaseBranch: nextValue });
+    }
+  };
+
+  useEffect(
+    () => () => {
+      const current = draft.current;
+      draft.current = null;
+      const saved = savedRef.current;
+      if (current === null || current.over !== saved.value || current.overMixed !== saved.mixed) {
+        return;
+      }
+      const trimmed = trimAsciiWhitespace(current.text);
+      const nextValue = trimmed.length > 0 ? GitRefName.make(trimmed) : null;
+      if (saved.mixed || nextValue !== saved.value) {
+        onChangeRef.current({ defaultBaseBranch: nextValue });
+      }
+    },
+    [],
+  );
+
+  return (
+    <GroupedSection
+      title={
+        props.mixed ? `${m(msg("Default branch"))} · ${m(msg("Mixed"))}` : m(msg("Default branch"))
+      }
+      {...(props.footer === undefined ? {} : { footer: props.footer })}
+    >
+      <View
+        key={`defaultBaseBranch:${props.mixed}:${props.value ?? ""}`}
+        layout={{ gap: 8, paddingLeft: 18, paddingRight: 18, paddingTop: 12, paddingBottom: 14 }}
+      >
+        <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
+          {props.projectSelected
+            ? m(
+                msg(
+                  "Base branch for new worktrees in this project. Leave empty to use the repository's default branch.",
+                ),
+              )
+            : m(
+                msg(
+                  "Base branch for new worktrees. Leave empty to use each repository's default branch. Projects can override it.",
+                ),
+              )}
+        </Text>
+        <View
+          layout={{ paddingLeft: 12, paddingRight: 12, paddingTop: 6, paddingBottom: 6 }}
+          style={{ background: theme.inputBackground, cornerRadius: 12 }}
+        >
+          <TextInput
+            defaultValue={props.mixed ? "" : (props.value ?? "")}
+            placeholder={props.mixed ? m(msg("Mixed")) : m(msg("Repository default (e.g. main)"))}
+            onTextChanged={(change) => edit(change.text)}
+            onBeforeTextChange={(e) => (props.disabled ? e.text : e.proposedText)}
+            layout={{ minHeight: 36 }}
+          />
+        </View>
+        {dirty ? (
+          <View layout={{ alignItems: "flex-end" }}>
+            <Button
+              label={m(msg("Save default branch"))}
+              tone="secondary"
+              disabled={props.disabled}
+              onPress={flush}
+            />
+          </View>
+        ) : null}
+      </View>
+    </GroupedSection>
   );
 }
 
@@ -916,6 +1032,15 @@ export function ServerSettingsScreen() {
 
         {page === "worktrees" ? (
           <>
+            <DefaultBaseBranchSection
+              key={`defaultBaseBranch:${targetsKey}`}
+              value={uniform("defaultBaseBranch")}
+              mixed={isMixed("defaultBaseBranch")}
+              disabled={disabledFor("defaultBaseBranch")}
+              projectSelected={projectSelected}
+              {...footerOf(managed("defaultBaseBranch"))}
+              onChange={write}
+            />
             <GroupedSection title={m(msg("New worktrees"))}>
               {toggle(
                 "newWorktreesStartFromOrigin",

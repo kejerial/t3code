@@ -1,4 +1,5 @@
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
+import { GitRefName, trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
 import type { WorktreeSubmodules } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
@@ -6,6 +7,7 @@ import { createModelSelection, pickModelSelection } from "@t3tools/shared/model"
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
+import { useRef } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import {
@@ -24,6 +26,7 @@ import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig";
 import { PULL_REQUEST_MERGE_METHOD_LABELS } from "../pullRequest/pullRequestDetail.logic";
 import { TraitsPicker } from "../chat/TraitsPicker";
+import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { toastManager } from "../ui/toast";
 import { Switch } from "../ui/switch";
@@ -372,6 +375,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
           {modelRow}
           {fallbackRow}
           {workspaceRow}
+          <DefaultBaseBranchRow />
         </>
       ) : category === "general" ? (
         <>
@@ -575,6 +579,74 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         </>
       )}
     </SettingsSection>
+  );
+}
+
+export function DefaultBaseBranchRow() {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  const { scope, targets } = useSettingsScope();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const mixedDefaultBaseBranch = useScopedSettingsMixed(["defaultBaseBranch"]);
+  const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
+  const scopeKey = targets.map((target) => `${target.environmentId}:${target.projectId}`).join(",");
+  const edited = useRef(false);
+
+  const commit = (raw: string) => {
+    const trimmed = trimAsciiWhitespace(raw);
+    const nextValue = trimmed.length > 0 ? GitRefName.make(trimmed) : null;
+    if (edited.current && (mixedDefaultBaseBranch || nextValue !== settings.defaultBaseBranch)) {
+      updateSettings({ defaultBaseBranch: nextValue });
+    }
+    edited.current = false;
+  };
+
+  return (
+    <SettingsRow
+      serverScoped
+      settingKeys={["defaultBaseBranch"]}
+      mixed={mixedDefaultBaseBranch}
+      {...searchableSetting("default-base-branch")}
+      description={
+        isProjectScope
+          ? gt`Base branch for new worktrees in this project. Leave empty to use the repository's default branch.`
+          : gt`Base branch for new worktrees. Leave empty to use each repository's default branch. Projects can override it.`
+      }
+      resetAction={
+        mixedDefaultBaseBranch || settings.defaultBaseBranch !== null ? (
+          <SettingResetButton
+            ariaLabel={gt`Reset default branch to repository default`}
+            tooltip={gt`Use repository default`}
+            onClick={() => updateSettings({ defaultBaseBranch: null })}
+          />
+        ) : null
+      }
+      control={
+        <Input
+          dir="ltr"
+          key={`${scopeKey}:${mixedDefaultBaseBranch}:${settings.defaultBaseBranch ?? ""}`}
+          aria-label={gt`Default branch`}
+          autoCapitalize="none"
+          spellCheck={false}
+          onChange={() => {
+            edited.current = true;
+          }}
+          placeholder={
+            mixedDefaultBaseBranch
+              ? gt({ context: "values differ across targets" })`Mixed`
+              : gt`Repository default (e.g. main)`
+          }
+          defaultValue={mixedDefaultBaseBranch ? "" : (settings.defaultBaseBranch ?? "")}
+          onBlur={(event) => commit(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.currentTarget.blur();
+            }
+          }}
+        />
+      }
+    />
   );
 }
 
