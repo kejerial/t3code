@@ -105,12 +105,13 @@ describe("buildThreadListItems", () => {
     });
 
     expect(layout.items.map((item) => [item.thread.id, item.variant, item.pinned])).toEqual([
-      [pinned!.id, "card", true],
+      [pinned!.id, "pinned", true],
       [active!.id, "card", false],
       [working!.id, "card", false],
       [settledOpen!.id, "slim", false],
     ]);
     expect(layout).toMatchObject({
+      pinnedCount: 1,
       workingCount: 1,
       workingShelfHeaderIndex: 2,
       snoozedShelfHeaderIndex: null,
@@ -126,6 +127,7 @@ describe("buildThreadListItems", () => {
     });
     expect(rows.map((row) => (row.type === "list-thread" ? row.item.thread.id : row.type))).toEqual(
       [
+        "list-pinned-header",
         pinned!.id,
         active!.id,
         "list-working-shelf",
