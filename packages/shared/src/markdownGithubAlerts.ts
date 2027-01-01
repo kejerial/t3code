@@ -6,8 +6,10 @@ interface MarkdownAstNode {
   children?: MarkdownAstNode[];
 }
 
-export const GITHUB_ALERT_MARKER_PREFIX = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]/i;
-export const GITHUB_ALERT_MARKER = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:\r\n|\r|\n|$)/i;
+// QUESTION is ours, not GitHub's: agents use it to mark what they need the user to answer.
+export const GITHUB_ALERT_MARKER_PREFIX = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|QUESTION)\]/i;
+export const GITHUB_ALERT_MARKER =
+  /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|QUESTION)\](?:\r\n|\r|\n|$)/i;
 
 /** Whether the alert marker whose text starts at `offset` is written as is, not escaped. */
 export function githubAlertMarkerWrittenAt(source: string, offset: number | undefined): boolean {
