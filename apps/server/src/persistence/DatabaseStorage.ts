@@ -25,6 +25,7 @@ import * as ProjectionMaintenance from "../orchestration-v2/ProjectionMaintenanc
 import * as ServerSettings from "../serverSettings.ts";
 import * as DatabaseMaintenance from "./DatabaseMaintenance.ts";
 import { WAL_SIZE_LIMIT_BYTES } from "./Sqlite.ts";
+import * as HistoryArchive from "./HistoryArchive.ts";
 import { forkParked } from "../serverActivation.ts";
 
 // Without a backlog, new writes soon reuse free pages, so return only a few each minute.
@@ -72,6 +73,7 @@ const make = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
   const settings = yield* ServerSettings.ServerSettingsService;
+  const historyArchive = yield* HistoryArchive.HistoryArchive;
   const config = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -302,6 +304,18 @@ const make = Effect.gen(function* () {
       }),
     );
     const result = { ...events, ...steps };
+    const archived = yield* historyArchive.distillAndCompact({ betweenPages }).pipe(
+      Effect.catch((cause) =>
+        Effect.logWarning("History archive distillation failed", { cause }).pipe(
+          Effect.as({
+            distilledThreadCount: 0,
+            compactedThreadCount: 0,
+            compactedItemCount: 0,
+            savedBytes: 0,
+          }),
+        ),
+      ),
+    );
     const completedAt = yield* Clock.currentTimeMillis;
     yield* fs.writeFileString(compactedAtPath, String(completedAt)).pipe(Effect.ignore);
     if (
@@ -310,9 +324,11 @@ const make = Effect.gen(function* () {
       result.purgedRowCount > 0 ||
       result.deletedStepCount > 0 ||
       result.expiredOutputCount > 0 ||
-      result.deletedNodeCount > 0
+      result.deletedNodeCount > 0 ||
+      archived.distilledThreadCount > 0 ||
+      archived.compactedItemCount > 0
     ) {
-      yield* Effect.logInfo("Compacted orchestration history", result);
+      yield* Effect.logInfo("Compacted orchestration history", { ...result, ...archived });
     }
   }).pipe(
     Effect.catch((cause) =>

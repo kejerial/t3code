@@ -21,6 +21,7 @@ import * as ProjectionMaintenance from "../orchestration-v2/ProjectionMaintenanc
 import * as ServerSettings from "../serverSettings.ts";
 import * as DatabaseMaintenance from "./DatabaseMaintenance.ts";
 import * as DatabaseStorage from "./DatabaseStorage.ts";
+import * as HistoryArchive from "./HistoryArchive.ts";
 import * as Sqlite from "./Sqlite.ts";
 
 const freePages = Effect.map(
@@ -37,6 +38,7 @@ const storageLayer = (file: boolean) =>
   DatabaseStorage.layer.pipe(
     Layer.provide(ProjectionMaintenance.layer),
     Layer.provide(ServerSettings.layerTest()),
+    Layer.provide(HistoryArchive.layer),
     Layer.provideMerge(file ? Sqlite.layerConfig : Sqlite.layerMemory),
     Layer.provideMerge(testConfig),
     Layer.provide(NodeServices.layer),
@@ -195,6 +197,7 @@ it.effect("stops shrinking while the WAL is over its limit, then carries on", ()
           Layer.provide(Layer.succeed(FileSystem.FileSystem, pinned)),
           Layer.provide(ProjectionMaintenance.layer),
           Layer.provide(ServerSettings.layerTest()),
+          Layer.provide(HistoryArchive.layer),
           Layer.provideMerge(Sqlite.layerConfig),
           Layer.provideMerge(testConfig),
         ),
@@ -211,6 +214,7 @@ const reclaimLayer = (
   DatabaseStorage.layer.pipe(
     Layer.provide(ProjectionMaintenance.layer),
     Layer.provide(ServerSettings.layerTest()),
+    Layer.provide(HistoryArchive.layer),
     Layer.provide(Layer.succeed(DatabaseStorage.ServerRestart, restart)),
     Layer.provide(
       Layer.effectDiscard(
