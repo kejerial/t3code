@@ -42,6 +42,58 @@ const SHELF_LABELS = {
 const SIDEBAR_EDGE_INSET = 18.5;
 export const SHELF_MIN_HEIGHT = 32;
 
+const PINNED_SECTION_LABEL = msg({ context: "thread list section" })`Pinned`;
+
+export function PinnedSectionHeader(props: {
+  readonly count: number;
+  readonly sidebarPane?: boolean;
+}) {
+  const theme = useTheme();
+  const m = useMessages();
+  const sidebarPane = props.sidebarPane === true;
+  const color = sidebarPane ? theme.drawerForegroundMuted : theme.muted;
+  const surface = sidebarPane
+    ? themeColorWithAlpha(theme.drawerForeground, 0.04)
+    : themeColorWithAlpha(theme.foreground, 0.04);
+  const inset = sidebarPane ? 8 : 12;
+  return (
+    <View
+      layout={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        marginTop: 6,
+        marginLeft: inset,
+        marginRight: inset,
+        paddingLeft: 12,
+        paddingRight: 12,
+        paddingTop: 6,
+        paddingBottom: 6,
+      }}
+      style={{
+        background: surface,
+        cornerRadius: 12,
+        maskedCorners: ["topLeft", "topRight"],
+      }}
+    >
+      <Icon name="pin" size={11} color={color} />
+      <Text
+        fontSize={12}
+        fontWeight="medium"
+        color={color}
+        numberOfLines={1}
+        iosRenderer="core-text"
+        layout={{ flex: 1 }}
+      >
+        {m(PINNED_SECTION_LABEL)}
+      </Text>
+      <Text fontSize={12} color={color}>
+        {String(props.count)}
+      </Text>
+    </View>
+  );
+}
+
 /** apps/mobile's ThreadListShelfHeader: a label, the shelf's count, and a disclosure chevron. */
 export function ShelfHeader(props: {
   readonly kind: keyof typeof SHELF_LABELS;

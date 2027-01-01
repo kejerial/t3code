@@ -99,6 +99,7 @@ import {
   ThreadListSettledShelfHeader,
   ThreadListShowMoreRow,
   ThreadListSnoozedShelfHeader,
+  ThreadListPinnedHeader,
   ThreadListWorkingShelfHeader,
 } from "./thread-list-items";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
@@ -635,6 +636,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             hasQueuedMessages={item.hasQueuedMessages}
             snoozed={item.item.snoozed}
             pinned={item.item.pinned}
+            pinnedEnd={item.item.pinnedEnd === true}
             wokeAt={item.item.wokeAt}
             snoozePresetMinute={snoozePresetMinute}
             resolvedSnoozePresets={resolvedSnoozePresets.get(thread.environmentId)}
@@ -731,6 +733,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
           onToggleShowAll: toggleProjectFolderShowAll,
           pane: "sidebar",
         });
+      case "list-pinned-header":
+        return <ThreadListPinnedHeader count={item.count} pane="sidebar" />;
       case "list-working-shelf":
         return (
           <ThreadListWorkingShelfHeader

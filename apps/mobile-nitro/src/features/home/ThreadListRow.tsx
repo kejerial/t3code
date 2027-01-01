@@ -1,4 +1,5 @@
 import { MACHINE_SYMBOLS } from "@t3tools/client-runtime/machine-symbols";
+import { themeColorWithAlpha } from "@t3tools/shared/mobileTheme";
 import { ThreadGroupTint } from "./ThreadGroupEditSheet.tsx";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { issueChoiceLabels } from "@t3tools/client-runtime/issue-presentation";
@@ -971,7 +972,7 @@ function renderStatusControl(input: {
   readonly m: MessageResolver;
   readonly onAcknowledgeWoke: () => void;
 }) {
-  const { card, theme, tone, m } = input;
+  const { card, theme, tone } = input;
   const hasStatus = card.showsWoke || card.entry !== undefined;
   const color =
     tone.status ?? (card.showsWoke ? theme.working : (card.entry?.color(theme) ?? tone.time));
@@ -991,19 +992,11 @@ function renderStatusControl(input: {
         color={color}
         opacity={fadeOpacity}
       />
-      <Text
-        fontSize={13}
-        fontWeight={hasStatus ? "bold" : "regular"}
-        color={color}
-        layout={hasStatus ? MARGIN_LEFT_4_LAYOUT : undefined}
-        style={fadeStyle}
-      >
-        {card.showsWoke
-          ? m(msg({ context: "thread came back from snooze" })`Woke`)
-          : card.entry === undefined
-            ? input.timeLabel
-            : m(card.entry.label)}
-      </Text>
+      {!hasStatus ? (
+        <Text fontSize={13} fontWeight="regular" color={color} style={fadeStyle}>
+          {input.timeLabel}
+        </Text>
+      ) : null}
       {card.showsTimer ? (
         <View layout={MARGIN_LEFT_4_LAYOUT}>
           <Duration
@@ -1657,7 +1650,9 @@ function ThreadListRowView(props: ThreadRowData) {
       : rowStyles.sidebarTone;
   preloadRowIcons(theme, tone);
   const inFolder = variant === "folder";
-  const folderCard = inFolder ? threadCardStatus(thread, item.item.wokeAt, context) : null;
+  const isPinnedVariant = variant === "pinned";
+  const folderCard =
+    inFolder || isPinnedVariant ? threadCardStatus(thread, item.item.wokeAt, context) : null;
   const syncDimmed =
     context.syncing === true &&
     (folderCard?.syncDimmed ?? resolveThreadListRowStatus(thread) === "ready");
@@ -1753,7 +1748,7 @@ function ThreadListRowView(props: ThreadRowData) {
         ) : (
           <>
             {selectionCheckbox}
-            {inFolder || project === null || !showsSlimProjectIcon ? null : (
+            {inFolder || project === null || (!isPinnedVariant && !showsSlimProjectIcon) ? null : (
               <ProjectFavicon
                 environmentId={thread.environmentId}
                 projectTitle={projectTitle}
@@ -1761,7 +1756,9 @@ function ThreadListRowView(props: ThreadRowData) {
                 faviconPath={project.faviconPath}
                 projectIcon={project.projectIcon}
                 size={PROJECT_ICON_SIZE}
-                opacity={context.selected && snoozedRow ? 1 : SLIM_ICON_OPACITY}
+                opacity={
+                  isPinnedVariant || (context.selected && snoozedRow) ? 1 : SLIM_ICON_OPACITY
+                }
                 {...(context.projectIconFallbacks === undefined
                   ? {}
                   : { fallbackProjects: context.projectIconFallbacks })}
@@ -1774,12 +1771,16 @@ function ThreadListRowView(props: ThreadRowData) {
             <Text
               fontSize={16}
               lineHeight={TITLE_LINE_HEIGHT}
-              fontWeight={inFolder && !folderCard?.recede ? "medium" : "regular"}
-              color={
-                tone.status ?? (inFolder && !folderCard?.muteTitle ? tone.foreground : tone.muted)
+              fontWeight={
+                (inFolder || isPinnedVariant) && !folderCard?.recede ? "medium" : "regular"
               }
-              numberOfLines={1}
-              iosRenderer="core-text"
+              color={
+                tone.status ??
+                ((inFolder || isPinnedVariant) && !folderCard?.muteTitle
+                  ? tone.foreground
+                  : tone.muted)
+              }
+              {...(inFolder || isPinnedVariant ? {} : { numberOfLines: 1 })}
               style={regenerating || folderCard?.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}
             >
               {thread.title}
@@ -1788,7 +1789,10 @@ function ThreadListRowView(props: ThreadRowData) {
             <HighlightedTitle
               parts={folderTitleParts}
               color={
-                tone.status ?? (inFolder && !folderCard?.muteTitle ? tone.foreground : tone.muted)
+                tone.status ??
+                ((inFolder || isPinnedVariant) && !folderCard?.muteTitle
+                  ? tone.foreground
+                  : tone.muted)
               }
               style={regenerating || folderCard?.fade ? OPACITY_DIM_STYLE : OPACITY_FULL_STYLE}
             />
@@ -1870,6 +1874,19 @@ function ThreadListRowView(props: ThreadRowData) {
     : rowSelected
       ? rowStyles.selectedBg
       : rowStyles.screenBg;
+  const pinnedCardSurface =
+    isPinnedVariant && !grouped
+      ? {
+          marginLeft: sidebarPane ? 8 : 12,
+          marginRight: sidebarPane ? 8 : 12,
+          marginBottom: item.item.pinnedEnd === true ? 8 : 0,
+          paddingBottom: item.item.pinnedEnd === true ? 4 : 0,
+          background: sidebarPane
+            ? themeColorWithAlpha(theme.drawerForeground, 0.04)
+            : themeColorWithAlpha(theme.foreground, 0.04),
+          isEnd: item.item.pinnedEnd === true,
+        }
+      : null;
   const rowContent = (
     <>
       {outline?.color ? (
@@ -1887,7 +1904,27 @@ function ThreadListRowView(props: ThreadRowData) {
           theme={theme}
         />
       ) : null}
-      {bodyWithSelection}
+      {pinnedCardSurface !== null ? (
+        <View
+          layout={{
+            marginLeft: pinnedCardSurface.marginLeft,
+            marginRight: pinnedCardSurface.marginRight,
+            marginBottom: pinnedCardSurface.marginBottom,
+            paddingBottom: pinnedCardSurface.paddingBottom,
+          }}
+          style={{
+            background: pinnedCardSurface.background,
+            cornerRadius: pinnedCardSurface.isEnd ? 12 : 0,
+            ...(pinnedCardSurface.isEnd
+              ? { maskedCorners: ["bottomLeft", "bottomRight"] as const }
+              : {}),
+          }}
+        >
+          {bodyWithSelection}
+        </View>
+      ) : (
+        bodyWithSelection
+      )}
       {((variant === "card" && !grouped) || item.item.groupEnd === true) &&
       item.showTrailingDivider &&
       !sidebarPane ? (

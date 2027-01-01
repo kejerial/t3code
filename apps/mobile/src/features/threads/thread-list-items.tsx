@@ -343,7 +343,6 @@ export function ThreadRowStatus(props: {
   readonly value: ThreadRowStatusValue;
 }) {
   const gt = useGT();
-  const m = useMessages();
   const { selected, value } = props;
   if (value.kind === "woke") {
     return (
@@ -364,14 +363,6 @@ export function ThreadRowStatus(props: {
           type="monochrome"
           weight="semibold"
         />
-        <Text
-          className={cn(
-            "text-xs font-t3-bold",
-            selected ? selectedThreadRowColors.foregroundClassName : "text-adaptive-sky-600-400",
-          )}
-        >
-          {gt({ context: "thread came back from snooze" })`Woke`}
-        </Text>
       </Pressable>
     );
   }
@@ -387,21 +378,20 @@ export function ThreadRowStatus(props: {
         type="monochrome"
         weight="semibold"
       />
-      <Text
-        className={cn(
-          "text-xs font-t3-bold",
-          selected ? selectedThreadRowColors.foregroundClassName : label.className,
-        )}
-      >
-        {label.label === null ? null : m(label.label)}
-        {value.timerStartedAt === null ? null : (
+      {value.timerStartedAt === null ? null : (
+        <Text
+          className={cn(
+            "text-xs font-t3-bold",
+            selected ? selectedThreadRowColors.foregroundClassName : label.className,
+          )}
+        >
           <ThreadListDuration
             environmentId={props.environmentId}
             startedAt={value.timerStartedAt}
-            leadingSpace={label.label !== null}
+            leadingSpace={false}
           />
-        )}
-      </Text>
+        </Text>
+      )}
     </View>
   );
 }
@@ -1120,6 +1110,51 @@ export function renderThreadListProjectFolderRow(input: {
   );
 }
 
+export const ThreadListPinnedHeader = memo(function ThreadListPinnedHeader(props: {
+  readonly count: number;
+  readonly pane?: "screen" | "sidebar";
+}) {
+  const gt = useGT();
+  const sidebarPane = props.pane === "sidebar";
+  const countLabel = String(props.count);
+  return (
+    <View
+      className={cn(
+        "mt-1.5 flex-row items-center gap-1.5 rounded-t-xl border-x border-t px-3 py-1.5",
+        sidebarPane
+          ? "mx-2 border-drawer-border/60 bg-drawer-foreground/[0.04]"
+          : "mx-3 border-border/60 bg-secondary/45",
+      )}
+    >
+      <SymbolView
+        name="pin"
+        size={11}
+        tintColorClassName={
+          sidebarPane ? "accent-drawer-muted-foreground" : "accent-muted-foreground"
+        }
+        type="monochrome"
+      />
+      <Text
+        className={cn(
+          "min-w-0 flex-1 text-xs font-t3-medium",
+          sidebarPane ? "text-drawer-muted-foreground" : "text-muted-foreground",
+        )}
+        numberOfLines={1}
+      >
+        {gt({ context: "thread list section" })`Pinned`}
+      </Text>
+      <Text
+        className={cn(
+          "text-xs tabular-nums",
+          sidebarPane ? "text-drawer-muted-foreground" : "text-muted-foreground",
+        )}
+      >
+        {countLabel}
+      </Text>
+    </View>
+  );
+});
+
 export const ThreadListShowMoreRow = memo(function ThreadListShowMoreRow(props: {
   readonly pane?: "screen" | "sidebar";
   readonly hiddenCount: number;
@@ -1460,6 +1495,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   readonly hasQueuedMessages?: boolean;
   readonly snoozed?: boolean;
   readonly pinned?: boolean;
+  readonly pinnedEnd?: boolean;
   readonly wokeAt: string | null;
   readonly snoozeWakeLabelText?: string;
   readonly timeLabel: string;
@@ -1560,6 +1596,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
   } = props;
   const snoozedRow = props.snoozed === true;
   const pinnedRow = props.pinned === true;
+  const isPinnedVariant = variant === "pinned";
   const selectionMode = props.selectionMode === true;
   const multiSelected = selectionMode && props.multiSelected === true;
   const inFolder = variant === "folder";
@@ -2688,7 +2725,17 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         accessibilityRole={selectionMode ? "checkbox" : "button"}
         accessibilityState={selectionMode ? { checked: multiSelected } : { selected }}
         {...accessibility}
-        className={rowBackgroundClassName}
+        className={cn(
+          rowBackgroundClassName,
+          isPinnedVariant &&
+            cn(
+              "border-x",
+              sidebarPane
+                ? "mx-2 border-drawer-border/60 bg-drawer-foreground/[0.04]"
+                : "mx-3 border-border/60 bg-secondary/45",
+              props.pinnedEnd && "mb-2 rounded-b-xl border-b pb-1",
+            ),
+        )}
         {...rowPress(close)}
         style={slimStyle}
       >
@@ -2703,7 +2750,13 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
                     ? THREAD_LIST_SIDEBAR_FOLDER_ROW_CONTENT_CLASS_NAME
                     : THREAD_LIST_FOLDER_ROW_CONTENT_CLASS_NAME,
                 )
-              : cn("min-h-[44px] py-2", THREAD_LIST_ROW_CONTENT_CLASS_NAME, sidebarPane && "px-3"),
+              : isPinnedVariant
+                ? "min-h-[38px] px-3 py-1.5"
+                : cn(
+                    "min-h-[44px] py-2",
+                    THREAD_LIST_ROW_CONTENT_CLASS_NAME,
+                    sidebarPane && "px-3",
+                  ),
           )}
         >
           {selectionMode && !inFolder && props.project ? (
@@ -2713,8 +2766,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               {selectionCheckbox}
               {!inFolder &&
               props.project &&
-              !rowLayout.hidden.some((token) => token.id === "projectIcon") ? (
-                <View className={selected && snoozedRow ? undefined : "opacity-40"}>
+              (isPinnedVariant || !rowLayout.hidden.some((token) => token.id === "projectIcon")) ? (
+                <View
+                  className={isPinnedVariant || (selected && snoozedRow) ? undefined : "opacity-40"}
+                >
                   <ProjectFavicon
                     environmentId={thread.environmentId}
                     faviconPath={props.project.faviconPath}
@@ -2732,15 +2787,18 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             <Text
               className={cn(
                 "text-base",
-                inFolder && !recede && "font-t3-medium",
-                inFolder || selected ? titleColor : rowAppearance.mutedForegroundClassName,
-                (isRegeneratingTitle || (inFolder && fadeCard)) && "opacity-55",
+                (inFolder || isPinnedVariant) && !recede && "font-t3-medium",
+                inFolder || isPinnedVariant || selected
+                  ? titleColor
+                  : rowAppearance.mutedForegroundClassName,
+                (isRegeneratingTitle || ((inFolder || isPinnedVariant) && fadeCard)) &&
+                  "opacity-55",
               )}
-              numberOfLines={1}
+              numberOfLines={inFolder || isPinnedVariant ? undefined : 1}
             >
               {thread.title}
             </Text>
-            {!inFolder && providerNameLabel ? (
+            {!inFolder && !isPinnedVariant && providerNameLabel ? (
               <Text
                 className={cn(
                   "text-xs",
@@ -2763,7 +2821,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
               />
             ) : null}
           </View>
-          {pinnedRow ? (
+          {pinnedRow && !isPinnedVariant ? (
             <SymbolView
               name="pin"
               size={11}
@@ -2787,7 +2845,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             ? threadRowItemNode({ id: "issues", form: null, key: "issues" }, rowItemContent, m)
             : null}
           {props.hasQueuedMessages ? <QueuedMessageIcon selected={selected} /> : null}
-          {inFolder && statusNode ? (
+          {(inFolder || isPinnedVariant) && statusNode ? (
             fadeCard ? (
               <View className="opacity-55">{statusNode}</View>
             ) : (
