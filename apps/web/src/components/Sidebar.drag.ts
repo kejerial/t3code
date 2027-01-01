@@ -30,7 +30,7 @@ const isShelfHeader = (item: SidebarListItem | undefined) =>
     item.marker === "snoozed-header" ||
     item.marker === "settled-header");
 const isCardSection = (section: SidebarSection) =>
-  section === "pinned" || section === "needs-you" || section === "active" || section === "working";
+  section === "needs-you" || section === "active" || section === "working";
 
 const endsSection = (item: SidebarListItem) =>
   item.kind === "marker" && (item.marker === "pinned-divider" || isShelfHeader(item));

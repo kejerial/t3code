@@ -317,6 +317,7 @@ import {
 } from "./sidebar/SidebarProjectFolderHeader";
 import {
   SidebarDragBoundary,
+  SidebarPinnedSectionHeader,
   SidebarSectionHeader,
   SidebarStaticSectionHeader,
   SidebarSectionPlaceholder,
@@ -2503,7 +2504,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ? {
             viewport,
             top: viewport.scrollTop,
-            labelHeight: labelHeight * (activeSection === "pinned" ? 1 : 2),
+            labelHeight:
+              labelHeight *
+              ((pinnedThreads.length === 0 ? 1 : 0) + (activeSection === "pinned" ? 0 : 1)),
             outside: false,
           }
         : null;
@@ -4164,6 +4167,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       dragState === null || isContextDrag
                         ? undefined
                         : groupOutlines.get(dragState.activeKey);
+                    const lastVisiblePinnedKey = sidebarListItems.findLast(
+                      (item): item is Exclude<SidebarListItem, { kind: "marker" }> =>
+                        item.kind !== "marker" &&
+                        item.section === "pinned" &&
+                        !(item.kind === "thread" && item.hidden),
+                    )?.key;
                     const renderThreadRow = (
                       thread: EnvironmentThreadShell,
                       section: SidebarSection,
@@ -4174,20 +4183,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         scopeThreadRef(thread.environmentId, thread.id),
                       );
                       const isCard =
-                        section === "active" ||
-                        section === "pinned" ||
-                        section === "needs-you" ||
-                        section === "working";
+                        section === "active" || section === "needs-you" || section === "working";
                       const outline = outlines.get(threadKey);
                       const rowVariant = outline
                         ? "outline"
-                        : folderRow
-                          ? folderRowsMultiline
-                            ? "folder-multiline"
-                            : "folder"
-                          : isCard
-                            ? "card"
-                            : "slim";
+                        : section === "pinned"
+                          ? "pinned"
+                          : folderRow
+                            ? folderRowsMultiline
+                              ? "folder-multiline"
+                              : "folder"
+                            : isCard
+                              ? "card"
+                              : "slim";
                       const childCount = threadTree.childrenByParentKey.get(threadKey)?.length ?? 0;
                       const row = (
                         <MemoSortableThreadRow
@@ -4201,6 +4209,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                           }
                           thread={thread}
                           variant={rowVariant}
+                          inPinnedCard={section === "pinned"}
+                          lastInPinnedCard={
+                            section === "pinned" && threadKey === lastVisiblePinnedKey
+                          }
                           lastInGroup={
                             outline?.collapsed === true || outline?.members.at(-1) === thread
                           }
@@ -4434,6 +4446,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               (item.section === "pinned" || item.section === "active") &&
                               optimisticDrop === null
                             }
+                            inPinnedCard={outline.section === "pinned"}
+                            lastInPinnedCard={
+                              outline.section === "pinned" && outline.id === lastVisiblePinnedKey
+                            }
                             timestampFormat={timestampFormat}
                             onSnooze={(choice) => void snoozeThreads(outline.members, choice)}
                             onWake={() => {
@@ -4560,13 +4576,22 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                       switch (item.marker) {
                         case "pinned-header":
                           items.push(
-                            <SidebarDragBoundary
-                              key="pinned-header"
-                              marker="pinned-header"
-                              label={gt({ context: "sidebar section" })`Pinned`}
-                              visible={from !== null}
-                              isDropTarget={dragTargetSection === "pinned"}
-                            />,
+                            pinnedThreads.length > 0 ? (
+                              <SidebarPinnedSectionHeader
+                                key="pinned-header"
+                                label={gt({ context: "sidebar section" })`Pinned`}
+                                count={pinnedThreads.length}
+                                isDropTarget={dragTargetSection === "pinned"}
+                              />
+                            ) : (
+                              <SidebarDragBoundary
+                                key="pinned-header"
+                                marker="pinned-header"
+                                label={gt({ context: "sidebar section" })`Pinned`}
+                                visible={from !== null}
+                                isDropTarget={dragTargetSection === "pinned"}
+                              />
+                            ),
                           );
                           break;
                         case "needs-you-header":
