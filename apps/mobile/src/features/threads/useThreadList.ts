@@ -388,6 +388,7 @@ export function useThreadList(input: {
       items: layout.items,
       pendingTasks,
       projectFolders: layout.projectFolders,
+      pinnedCount: layout.pinnedCount,
       workingCount: layout.workingCount,
       workingShelfExpanded: input.workingShelfExpanded,
       workingShelfHeaderIndex: layout.workingShelfHeaderIndex,

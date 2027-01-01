@@ -192,6 +192,7 @@ import {
   ProjectFolderHeader,
   ProjectFolderMoreRow,
   SHELF_MIN_HEIGHT,
+  PinnedSectionHeader,
   ShelfHeader,
   ShowMoreRow,
   ThreadGroupHeader,
@@ -224,6 +225,7 @@ const NO_HARDWARE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [];
 type Rows = {
   shelfGap: null;
   chips: { readonly groups: ReadonlyArray<FilterGroup | ChipButton> };
+  pinnedHeader: { readonly count: number; readonly sidebarPane: boolean };
   group: Parameters<typeof ThreadGroupHeader>[0] & { readonly sidebarPane: boolean };
   thread: ThreadRowData;
   threadGroup: ThreadRowData;
@@ -279,6 +281,9 @@ const SHELF_PREFERENCE = {
 const chatRenderers: ListRenderers<Rows> = {
   shelfGap: ({ item }) => <View layout={{ height: item.height }} />,
   chips: ({ item }) => <MenuChips groups={item.data.groups} inset={20} />,
+  pinnedHeader: ({ item }) => (
+    <PinnedSectionHeader count={item.data.count} sidebarPane={item.data.sidebarPane} />
+  ),
   group: ({ item }) => <ThreadGroupHeader {...item.data} />,
   thread: ({ item }) => <ThreadListRow {...item.data} />,
   threadGroup: ({ item }) => <ThreadListRow {...item.data} />,
@@ -369,6 +374,7 @@ function measureChatRows(
   const renderers: ListRenderers<Rows> = {
     ...chatRenderers,
     chips: measured("chips"),
+    pinnedHeader: measured("pinnedHeader"),
     group: measured("group"),
     thread: measured("thread"),
     threadGroup: measured("threadGroup"),
@@ -398,12 +404,14 @@ function threadRowCellType(
   item: ThreadListThreadRow["item"],
 ): "thread" | "threadGroup" | "threadSlim" {
   if (item.outline !== undefined) return "threadGroup";
-  return item.variant === "slim" ? "threadSlim" : "thread";
+  return item.variant === "slim" || item.variant === "pinned" ? "threadSlim" : "thread";
 }
 
 const rowContent: NonNullable<ListDataSourceConfig<Rows>["isContentEqualByType"]> = {
   shelfGap: () => true,
   chips: (left, right) => left.key === right.key,
+  pinnedHeader: (left, right) =>
+    left.data.count === right.data.count && left.data.sidebarPane === right.data.sidebarPane,
   group: (left, right) =>
     threadGroupHeadingsEqual(left.data.heading, right.data.heading) &&
     left.data.sharedWakeLabelText === right.data.sharedWakeLabelText &&
@@ -1092,6 +1100,7 @@ function ChatsContent() {
         items: layout.items,
         pendingTasks,
         projectFolders: layout.projectFolders,
+        pinnedCount: layout.pinnedCount,
         workingCount: layout.workingCount,
         workingShelfExpanded,
         workingShelfHeaderIndex: layout.workingShelfHeaderIndex,
@@ -1607,6 +1616,15 @@ function ChatsContent() {
                   onNewThread: () => startNewThreadInProject(targetProject),
                 }
               : {}),
+          },
+        });
+      } else if (entry.type === "list-pinned-header") {
+        listRows.push({
+          type: "pinnedHeader",
+          key: entry.key,
+          data: {
+            count: entry.count,
+            sidebarPane: inSidebar,
           },
         });
       } else if (entry.type === "list-project-folder-more") {

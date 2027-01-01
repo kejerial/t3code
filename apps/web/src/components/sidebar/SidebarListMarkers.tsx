@@ -1,6 +1,7 @@
 import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { PinIcon } from "lucide-react";
 import { type ReactNode, useLayoutEffect } from "react";
 import { cn } from "~/lib/utils";
 import {
@@ -108,6 +109,38 @@ export function SidebarDragBoundary(props: {
           />
         </div>
       ) : null}
+    </SortableSidebarMarker>
+  );
+}
+
+export function SidebarPinnedSectionHeader(props: {
+  label: string;
+  count: number;
+  isDropTarget?: boolean;
+}) {
+  return (
+    <SortableSidebarMarker
+      marker="pinned-header"
+      data-testid="sidebar-pinned-header"
+      className={cn(
+        "relative isolate -mb-px h-7",
+        "before:pointer-events-none before:absolute before:inset-x-0 before:inset-y-0 before:-z-10 before:rounded-t-lg before:border-x before:border-t",
+        props.isDropTarget
+          ? "before:border-primary/50 before:bg-primary/5"
+          : "before:border-sidebar-border/60 before:bg-sidebar-control-surface/55",
+      )}
+    >
+      <div
+        className={cn(
+          "flex h-7 items-center gap-1.5 px-2.5 text-xs font-medium",
+          props.isDropTarget ? "text-primary" : "text-sidebar-muted-foreground",
+        )}
+      >
+        <PinIcon aria-hidden className="size-3 shrink-0" />
+        <span className="min-w-0 truncate">{props.label}</span>
+        <span className="flex-1" />
+        <span className="font-normal tabular-nums">{props.count}</span>
+      </div>
     </SortableSidebarMarker>
   );
 }

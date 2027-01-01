@@ -250,6 +250,10 @@ export function SidebarThreadGroup(props: {
   canPin: boolean;
   /** Pins the threads under the heading, or in Pinned unpins every pinned thread of the group. */
   onPin: (outlineId: string) => void;
+  /** The group sits inside the unified Pinned card. */
+  inPinnedCard?: boolean;
+  /** The group heading is the last visible row inside the unified Pinned card (collapsed). */
+  lastInPinnedCard?: boolean;
   /** Dragging the heading moves the group. */
   draggable: boolean;
   /** The drag left the list, so the heading stays in place. */
@@ -350,6 +354,14 @@ export function SidebarThreadGroup(props: {
       // The gap above is padding: the drag preview sums row heights and ignores margins.
       className={cn(
         "group/thread-group relative flex h-9 shrink-0 list-none items-center pt-1",
+        props.inPinnedCard &&
+          !dragging &&
+          cn(
+            "isolate px-1 before:pointer-events-none before:absolute before:inset-x-0 before:-top-px before:-z-10 before:border-x before:border-sidebar-border/60 before:bg-sidebar-control-surface/55",
+            props.lastInPinnedCard
+              ? "pb-2.5 before:bottom-1.5 before:rounded-b-lg before:border-b"
+              : "before:bottom-0",
+          ),
         dragging && "z-20 rounded-md bg-sidebar shadow-lg",
       )}
       style={{

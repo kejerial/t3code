@@ -488,7 +488,7 @@ export function getThreadListOrderedSection(input: {
   ];
 }
 
-export type ThreadListVariant = "card" | "slim" | "folder";
+export type ThreadListVariant = "card" | "slim" | "folder" | "pinned";
 export type ProjectFolderDot = "attention" | "failed" | "unread" | "working";
 
 export const PROJECT_FOLDER_PREVIEW_COUNT = 6;
@@ -809,6 +809,8 @@ export interface ThreadListItem {
   readonly groupEnd?: boolean;
   /** Its group holds the selected thread. */
   readonly groupActive?: boolean;
+  /** The last row in the pinned card. */
+  readonly pinnedEnd?: boolean;
   readonly thread: EnvironmentThreadShell;
   readonly variant: ThreadListVariant;
   readonly snoozed: boolean;
@@ -820,6 +822,7 @@ export interface ThreadListItem {
 export interface ThreadListLayout {
   readonly items: ThreadListItem[];
   readonly projectFolders?: ReadonlyArray<ThreadListProjectFolder> | null;
+  readonly pinnedCount?: number;
   readonly hiddenSettledCount: number;
   /** The settled rows the shelf may list, before its visible limit. */
   readonly listedSettledThreads: ReadonlyArray<EnvironmentThreadShell>;
@@ -868,6 +871,12 @@ export interface ThreadListPendingListItem<
   readonly showTrailingDivider: boolean;
 }
 
+export interface ThreadListPinnedHeaderListItem {
+  readonly type: "list-pinned-header";
+  readonly key: "list-pinned-header";
+  readonly count: number;
+}
+
 export interface ThreadListWorkingShelfListItem {
   readonly type: "list-working-shelf";
   readonly key: "list-working-shelf";
@@ -914,6 +923,7 @@ export type ThreadListRowItem<P extends ThreadListPendingTask = ThreadListPendin
   | ThreadListThreadRow
   | ThreadListGroupListItem
   | ThreadListPendingListItem<P>
+  | ThreadListPinnedHeaderListItem
   | ThreadListProjectFolderListItem
   | ThreadListProjectFolderMoreListItem
   | ThreadListWorkingShelfListItem
@@ -1014,6 +1024,7 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
         groupRowsEqual(previous.item.outline, item.item.outline) &&
         previous.item.groupEnd === item.item.groupEnd &&
         previous.item.groupActive === item.item.groupActive &&
+        previous.item.pinnedEnd === item.item.pinnedEnd &&
         previous.item.variant === item.item.variant &&
         previous.item.snoozed === item.item.snoozed &&
         previous.item.pinned === item.item.pinned &&
@@ -1043,6 +1054,8 @@ export function threadListRowsAreEqual<P extends ThreadListPendingTask>(
     case "list-project-folder":
     case "list-project-folder-more":
       return projectFolderListItemsAreEqual(previous, item);
+    case "list-pinned-header":
+      return previous.type === "list-pinned-header" && previous.count === item.count;
     case "list-working-shelf":
       return (
         previous.type === "list-working-shelf" &&
@@ -1123,6 +1136,7 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   readonly items: ReadonlyArray<ThreadListItem>;
   readonly pendingTasks: ReadonlyArray<P>;
   readonly projectFolders?: ThreadListLayout["projectFolders"];
+  readonly pinnedCount?: number;
   readonly workingCount?: number;
   readonly workingShelfExpanded?: boolean;
   readonly workingShelfHeaderIndex?: number | null;
@@ -1160,7 +1174,7 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
         ? snoozeWakeLabel(item.thread.snoozedUntil, { now: input.snoozeLabelNow }, resolve)
         : undefined;
     const move =
-      item.variant === "card"
+      item.variant === "card" || item.variant === "pinned"
         ? input.moveAvailability?.get(`${item.thread.environmentId}:${item.thread.id}`)
         : undefined;
     const reorderSupported =
@@ -1212,18 +1226,32 @@ export function buildThreadListRowItems<P extends ThreadListPendingTask>(input: 
   const section = (start: number, end: number, sections: ReadonlyArray<ThreadListSection>) =>
     withThreadGroupHeadings(threadItems, start, end, headings, sections, toGroupItem);
   const folders = input.projectFolders;
+  let pinnedSectionEnd = 0;
+  while (pinnedSectionEnd < activeEnd && input.items[pinnedSectionEnd]?.variant === "pinned") {
+    pinnedSectionEnd += 1;
+  }
+  const hasPinnedGroupHeading = headings.some((entry) => entry.heading.section === "pinned");
+  const pinnedRows: ThreadListRowItem<P>[] =
+    pinnedSectionEnd > 0 || hasPinnedGroupHeading
+      ? [
+          {
+            type: "list-pinned-header",
+            key: "list-pinned-header",
+            count: input.pinnedCount ?? pinnedSectionEnd,
+          },
+          ...section(0, pinnedSectionEnd, ["pinned"]),
+        ]
+      : [];
   // Folders list only the active section, whose rows have no headings.
-  const pinnedEnd = folders?.[0]?.startIndex ?? activeEnd;
+  const folderStart = folders?.[0]?.startIndex ?? pinnedSectionEnd;
   const result: ThreadListRowItem<P>[] = [
     ...pendingItems,
+    ...pinnedRows,
     ...(folders != null
-      ? [
-          ...section(0, pinnedEnd, ["pinned"]),
-          ...spliceProjectFolderListItems(threadItems, activeEnd, folders, shelfDisabled).slice(
-            pinnedEnd,
-          ),
-        ]
-      : section(0, activeEnd, ["pinned", "active"])),
+      ? spliceProjectFolderListItems(threadItems, activeEnd, folders, shelfDisabled).slice(
+          folderStart,
+        )
+      : section(pinnedSectionEnd, activeEnd, ["active"])),
   ];
   if (workingShelfHeaderIndex !== null && workingCount > 0) {
     result.push({
@@ -1382,6 +1410,7 @@ export function buildThreadListItems(input: {
         wokeAt: slim.has(thread) ? null : resolveThreadListWokeAt(thread, { now }),
         isLast: index === results.length - 1,
       })),
+      pinnedCount: 0,
       hiddenSettledCount: 0,
       listedSettledThreads: [],
       workingCount: 0,
@@ -1458,7 +1487,11 @@ export function buildThreadListItems(input: {
       });
     }
   };
-  push("pinned", orderedPinned, { variant: "card", snoozed: false, pinned: true });
+  push("pinned", orderedPinned, { variant: "pinned", snoozed: false, pinned: true });
+  const lastPinned = items.at(-1);
+  if (lastPinned) {
+    items[items.length - 1] = { ...lastPinned, pinnedEnd: true };
+  }
   let folders: ThreadListProjectFolder[] | null = null;
   if (projectFolders !== null) {
     const built = buildProjectFolderSections({
@@ -1500,6 +1533,7 @@ export function buildThreadListItems(input: {
   return {
     items,
     projectFolders: folders,
+    pinnedCount: orderedPinned.length,
     hiddenSettledCount: shelves.hiddenSettledCount,
     listedSettledThreads: shelves.listedSettledThreads,
     workingCount: shelves.workingCount,
