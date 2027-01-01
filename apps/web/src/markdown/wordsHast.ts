@@ -214,7 +214,7 @@ export function isEscapedAlertQuote(quote: Element): boolean {
   return escapedAlertQuotes.has(quote);
 }
 
-const WRITTEN_ALERT_MARKER = /(?<!\\)\[!(?=(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION)\])/gi;
+const WRITTEN_ALERT_MARKER = /(?<!\\)\[!(?=(?:NOTE|TIP|IMPORTANT|WARNING|CAUTION|QUESTION)\])/gi;
 
 // A loop, not recursion: raw HTML can nest deeper than the call stack.
 function blockquotes(root: Root): Element[] {
