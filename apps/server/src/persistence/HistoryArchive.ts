@@ -1,4 +1,8 @@
-import { OrchestrationV2TurnItemJson, type OrchestrationV2TurnItem } from "@t3tools/contracts";
+import {
+  OrchestrationV2TurnItemJson,
+  type OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import { graphemePrefix } from "@t3tools/shared/graphemes";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -14,7 +18,6 @@ import * as NodeSqlite from "node:sqlite";
 
 import * as ServerConfig from "../config.ts";
 import { projectTurnItemForWire } from "../orchestration-v2/WireProjection.ts";
-import { graphemePrefix } from "../utils/graphemePrefix.ts";
 
 const DEFAULT_HOT_RETENTION_DAYS = 14;
 const COMPACT_BATCH_SIZE = 50;
